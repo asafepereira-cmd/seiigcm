@@ -1,5 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
+import { useWebMCP } from "use-webmcp-tool";
+import { runWebMCPTool } from "@/lib/webmcp-telemetry";
 import { Download, FilePlus2, Upload, Trash2, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -96,6 +98,45 @@ function Processos() {
     if (d.error || a.error) toast.error('Não foi possível carregar todos os documentos do processo.');
     setAnexos((a.data as Anexo[]) ?? []);
   }
+
+  useWebMCP({
+    name: "list_visible_processes",
+    description: "Lista os processos administrativos carregados na tela de Processos.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true, untrustedContentHint: true },
+    enabled: ready,
+    execute: () =>
+      runWebMCPTool("list_visible_processes", () => {
+        if (rows === null) return "Carregando processos...";
+        if (rows.length === 0) return "Nenhum processo visível.";
+        return rows
+          .map((p) => `${p.id}: ${processoFormatado({ numero: p.numero, ano: new Date(p.created_at).getFullYear() })} — ${p.tema} (${p.assunto})`)
+          .join("\n");
+      }),
+  });
+
+  useWebMCP({
+    name: "open_process",
+    description: "Abre o painel de detalhes e documentos de um processo listado na tela pelo seu ID.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        id: { type: "string", description: "ID do processo retornado por list_visible_processes." },
+      },
+      required: ["id"],
+      additionalProperties: false,
+    },
+    annotations: { untrustedContentHint: true },
+    enabled: ready,
+    execute: async ({ id }: { id: string }) =>
+      runWebMCPTool("open_process", async () => {
+        if (typeof id !== "string" || !id.trim()) throw new Error("Informe o ID do processo.");
+        const target = (rows ?? []).find((p) => p.id === id);
+        if (!target) throw new Error("Processo não encontrado na lista atual.");
+        await abrirDetalhes(target);
+        return `Processo "${target.tema}" aberto.`;
+      }),
+  });
 
   async function proximoNumero() {
     const { data } = await supabase.from("processos").select("numero").order("numero", { ascending: false }).limit(1);

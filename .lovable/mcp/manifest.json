@@ -1,0 +1,193 @@
+{
+  "version": 1,
+  "sdk_version": "3.6.0",
+  "path": "/mcp",
+  "auth": {
+    "type": "oauth",
+    "issuer": "https://uuvxpovgsgnjzkdjanku.supabase.co/auth/v1",
+    "accepted_audiences": [
+      "authenticated"
+    ]
+  },
+  "mcp": {
+    "server": {
+      "name": "seii-cemxxxiii",
+      "version": "0.1.0",
+      "title": "SEII CEMXXXIII"
+    },
+    "tools": [
+      {
+        "name": "list_documents",
+        "title": "Listar documentos",
+        "description": "Lista documentos do SEII CEMXXXIII acessíveis ao usuário autenticado, com filtros opcionais por status, tipo ou texto no assunto.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "status": {
+              "description": "Filtra pelo status atual do documento.",
+              "type": "string",
+              "enum": [
+                "desenvolvendo",
+                "em_analise",
+                "enviado",
+                "assinado"
+              ]
+            },
+            "tipo": {
+              "description": "Filtra pelo tipo de documento (ex.: OFÍCIO, MEMORANDO, ATA).",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "busca": {
+              "description": "Filtra documentos cujo assunto contém este texto.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "limit": {
+              "default": 25,
+              "description": "Quantidade máxima de documentos retornados (1 a 100).",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "get_document",
+        "title": "Consultar documento",
+        "description": "Obtém os detalhes de um documento específico pelo ID, incluindo metadados, texto principal e solicitações de assinatura da versão atual.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "ID (UUID) do documento a consultar."
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "list_processes",
+        "title": "Listar processos",
+        "description": "Lista processos administrativos do SEII CEMXXXIII acessíveis ao usuário autenticado.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "busca": {
+              "description": "Filtra processos pelo tema ou assunto.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "limit": {
+              "default": 25,
+              "description": "Quantidade máxima de processos retornados (1 a 100).",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "get_process",
+        "title": "Consultar processo",
+        "description": "Obtém os detalhes de um processo administrativo pelo ID, incluindo seus documentos vinculados e lista de anexos.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "ID (UUID) do processo a consultar."
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "list_pending_signatures",
+        "title": "Listar assinaturas pendentes",
+        "description": "Lista documentos recebidos que aguardam assinatura ou ciência da conta autenticada.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "list_units",
+        "title": "Listar unidades",
+        "description": "Lista as unidades organizacionais cadastradas no SEII CEMXXXIII com suas siglas e permissões de emissão e recebimento.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "apenas_ativas": {
+              "default": true,
+              "description": "Quando verdadeiro, retorna apenas unidades ativas.",
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      }
+    ]
+  }
+}

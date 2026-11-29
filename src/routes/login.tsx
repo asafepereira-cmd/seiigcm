@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { oauthReturnPath } from "@/lib/oauth-return-path";
 import { createFirstAccount, getSetupStatus } from "@/lib/server.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,6 +10,10 @@ import { Label } from "@/components/ui/label";
 import seiiLogo from "@/assets/seii-transparent.png";
 
 export const Route = createFileRoute("/login")({
+  validateSearch: (search: Record<string, unknown>): { next?: string } => {
+    const next = typeof search["next"] === "string" ? oauthReturnPath(search["next"]) : "";
+    return next && next !== "/" ? { next } : {};
+  },
   head: () => ({
     meta: [
       { title: "Entrar — SEII GCM" },
@@ -24,6 +29,8 @@ export const Route = createFileRoute("/login")({
 
 function Login() {
   const navigate = useNavigate();
+  const { next } = Route.useSearch();
+  const postLoginTarget = next && next !== "/" ? next : "/home";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -48,9 +55,13 @@ function Login() {
   }
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => data.session && navigate({ to: "/home" }));
+    supabase.auth.getSession().then(({ data }) => {
+      if (data.session) {
+        void navigate({ href: postLoginTarget });
+      }
+    });
     getSetupStatus().then((r) => setSetup(r.needsSetup)).catch(() => {});
-  }, [navigate]);
+  }, [navigate, postLoginTarget]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -62,7 +73,7 @@ function Login() {
       }
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) throw new Error("E-mail ou senha incorretos.");
-      navigate({ to: "/home" });
+      await navigate({ href: postLoginTarget });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erro ao entrar");
     } finally {

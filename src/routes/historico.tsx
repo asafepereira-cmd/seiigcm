@@ -1,6 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
+import { useWebMCP } from "use-webmcp-tool";
+import { runWebMCPTool } from "@/lib/webmcp-telemetry";
 import { Copy, Download, Link2, Pencil, Trash2, FolderInput } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { numeroFormatado } from "@/lib/documento";
@@ -151,6 +153,87 @@ function Historico() {
     supabase.from("funcoes_predefinidas").select("nome").order("nome").then(({data})=>setFuncoes((data??[]).map(f=>f.nome)));
   }, [!!envio]);
 
+  const visibleRows = (rows ?? [])
+    .filter(casaBusca)
+    .filter((r) =>
+      aba === "todos"
+        ? true
+        : aba === "enviados"
+          ? r.criado_por === session?.user.id
+          : r.criado_por !== session?.user.id && !!received[r.id],
+    );
+
+  useWebMCP({
+    name: "list_visible_documents",
+    description: "Lista os documentos atualmente visíveis na tela de Documentos, respeitando a aba e a busca ativas.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true, untrustedContentHint: true },
+    enabled: ready,
+    execute: () =>
+      runWebMCPTool("list_visible_documents", () => {
+        if (loadError) throw new Error("Falha ao carregar os documentos.");
+        if (rows === null) return "Carregando documentos...";
+        if (visibleRows.length === 0) return "Nenhum documento visível com o filtro atual.";
+        return visibleRows
+          .map((r) => `${r.id}: ${identificacaoDocumento(r.dados)} [${STATUS_DOCUMENTO[r.status]?.label ?? r.status}] — ${r.assunto}`)
+          .join("\n");
+      }),
+  });
+
+  useWebMCP({
+    name: "filter_documents",
+    description: "Altera a aba (todos, enviados, recebidos), o campo de busca ou o texto de busca na lista de documentos.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        tab: { type: "string", enum: ["todos", "enviados", "recebidos"], description: "Aba de exibição dos documentos." },
+        searchField: { type: "string", enum: ["tema", "texto", "numero"], description: "Campo usado para a busca textual." },
+        search: { type: "string", description: "Texto de busca (envie string vazia para limpar)." },
+      },
+      additionalProperties: false,
+    },
+    enabled: ready,
+    execute: (args: { tab?: string; searchField?: string; search?: string }) =>
+      runWebMCPTool("filter_documents", () => {
+        if (args.tab !== undefined && !["todos", "enviados", "recebidos"].includes(args.tab)) {
+          throw new Error("Aba inválida; use todos, enviados ou recebidos.");
+        }
+        if (args.searchField !== undefined && !["tema", "texto", "numero"].includes(args.searchField)) {
+          throw new Error("Campo de busca inválido; use tema, texto ou numero.");
+        }
+        if (args.search !== undefined && typeof args.search !== "string") {
+          throw new Error("O texto de busca deve ser uma string.");
+        }
+        if (args.tab !== undefined) setAba(args.tab as "todos" | "enviados" | "recebidos");
+        if (args.searchField !== undefined) setCampoBusca(args.searchField as "tema" | "texto" | "numero");
+        if (args.search !== undefined) setBusca(args.search);
+        return "Filtros da lista de documentos atualizados.";
+      }),
+  });
+
+  useWebMCP({
+    name: "view_document",
+    description: "Abre a janela de visualização de um documento presente na lista visível atual pelo seu ID.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        id: { type: "string", description: "ID do documento retornado por list_visible_documents." },
+      },
+      required: ["id"],
+      additionalProperties: false,
+    },
+    annotations: { untrustedContentHint: true },
+    enabled: ready,
+    execute: ({ id }: { id: string }) =>
+      runWebMCPTool("view_document", () => {
+        if (typeof id !== "string" || !id.trim()) throw new Error("Informe o ID do documento.");
+        const target = visibleRows.find((r) => r.id === id);
+        if (!target) throw new Error("Documento não encontrado na lista visível atual.");
+        setView(target.id);
+        return `Abrindo visualização de ${identificacaoDocumento(target.dados)}.`;
+      }),
+  });
+
   if (!ready) return null;
   return (
     <div className="min-h-screen">
@@ -167,7 +250,7 @@ function Historico() {
           <p className="text-foreground">Nenhum documento salvo ainda.</p>
         ) : (
           <ul className="space-y-3">
-            {rows.filter(casaBusca).filter(r=>aba==='todos'||(aba==='enviados'?r.criado_por===session?.user.id:r.criado_por!==session?.user.id&&!!received[r.id])).map((r) => (
+            {visibleRows.map((r) => (
               <li key={r.id} className={`flex flex-col gap-3 rounded-lg border border-status-ink/15 p-4 text-status-ink sm:flex-row sm:items-center ${STATUS_DOCUMENTO[r.status]?.className ?? STATUS_DOCUMENTO.desenvolvendo.className}`}>
                 <div className="mr-auto min-w-0 flex-1 sm:min-w-48">
                   <p className="font-sans font-bold break-words">{identificacaoDocumento(r.dados)}</p>
