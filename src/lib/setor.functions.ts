@@ -2,6 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { z } from 'zod';
 import { signatariosUltimaVersao, type SignatarioEditor } from './document-editor';
+import { tramitacaoPermitidaEntreUnidades, type TramitacaoEscopo, type Unidade } from './unidades';
 
 export const signatariosDocumento = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => z.object({ id: z.string().uuid() }).parse(data))
@@ -27,13 +28,21 @@ export const destinatarios = createServerFn({ method: 'GET' }).middleware([requi
   const { data: active } = await context.supabase.rpc('conta_ativa', { _uid: context.userId });
   if (!active) throw new Error('Conta indisponível.');
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
-  const [{ data: panels }, { data: roles }] = await Promise.all([
-    supabaseAdmin.from('paineis').select('user_id,nome,funcao,setor,tipo_painel').eq('ativo', true),
+  const [{ data: panels }, { data: roles }, { data: units }] = await Promise.all([
+    supabaseAdmin.from('paineis').select('user_id,nome,funcao,setor,tipo_painel,unidade_id,tramitacao_escopo').eq('ativo', true),
     supabaseAdmin.from('user_roles').select('user_id,role'),
+    supabaseAdmin.from('unidades').select('id,nome,sigla,pai_id,ativa,pode_emitir,pode_receber').limit(500),
   ]);
-  const result = (panels ?? []).map(p => ({ id: p.user_id, nome: p.tipo_painel === 'setor' ? p.setor : p.nome }));
-  for (const r of roles ?? []) if (!result.some(p => p.id === r.user_id) && r.role !== 'emissor') result.push({ id: r.user_id, nome: r.role === 'admin' ? 'Administrador — Asafe Felix' : r.role === 'pedagogica' ? 'Gestora Pedagógica' : 'Gestora Administrativa' });
-  return result;
+  const meuPainel = (panels ?? []).find(p => p.user_id === context.userId);
+  const escopo = (meuPainel?.tramitacao_escopo === 'unidade' ? 'unidade' : 'todos') as TramitacaoEscopo;
+  const minhaUnidade = meuPainel?.unidade_id ?? null;
+  const unidades = (units ?? []) as Unidade[];
+  const painelPorId = new Map((panels ?? []).map(p => [p.user_id, p]));
+  const result = (panels ?? []).map(p => ({ id: p.user_id, nome: p.tipo_painel === 'setor' ? p.setor : p.nome, unidade_id: p.unidade_id }));
+  for (const r of roles ?? []) if (!result.some(p => p.id === r.user_id) && r.role !== 'emissor') result.push({ id: r.user_id, nome: r.role === 'admin' ? 'Administrador — Asafe Felix' : r.role === 'pedagogica' ? 'Gestora Pedagógica' : 'Gestora Administrativa', unidade_id: painelPorId.get(r.user_id)?.unidade_id ?? null });
+  return result
+    .filter(item => item.id === context.userId || tramitacaoPermitidaEntreUnidades(escopo, minhaUnidade, item.unidade_id, unidades))
+    .map(({ id, nome }) => ({ id, nome }));
 });
 
 export const enviarSolicitacao = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
@@ -41,6 +50,8 @@ export const enviarSolicitacao = createServerFn({ method: 'POST' }).middleware([
   .handler(async ({ data, context }) => {
     const { data: active } = await context.supabase.rpc('conta_ativa', { _uid: context.userId });
     if (!active) throw new Error('Conta indisponível.');
+    const { data: permitido } = await context.supabase.rpc('tramitacao_permitida', { _remetente: context.userId, _destinatario: data.destino });
+    if (permitido === false) throw new Error('Sua conta está autorizada a tramitar documentos apenas na unidade principal vinculada.');
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
     const { data: role } = await supabaseAdmin.from('user_roles').select('role').eq('user_id', data.destino).limit(1).maybeSingle();
     const { data: panel } = await supabaseAdmin.from('paineis').select('nome,ativo').eq('user_id', data.destino).maybeSingle();

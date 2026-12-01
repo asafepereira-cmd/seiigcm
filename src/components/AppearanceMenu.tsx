@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { aplicarTema, CHAVE_TEMA, type TemaInterface } from '@/lib/theme';
 
-export function AppearanceMenu({ admin }: { admin: boolean }) {
+export function AppearanceMenu({ admin, adminUnidade = false }: { admin: boolean; adminUnidade?: boolean }) {
   const [tema, setTema] = useState<TemaInterface>('escuro');
   useEffect(() => { setTema(document.documentElement.classList.contains('light') ? 'claro' : 'escuro'); }, []);
   function escolher(valor: TemaInterface) { setTema(valor); aplicarTema(valor, window.localStorage); }
@@ -16,6 +16,7 @@ export function AppearanceMenu({ admin }: { admin: boolean }) {
       <DropdownMenuItem asChild><Link to="/processos"><FolderOpen />Acessar processos</Link></DropdownMenuItem>
       <DropdownMenuItem asChild><Link to="/painel"><FileSignature />Acessar painel para assinaturas</Link></DropdownMenuItem>
       <DropdownMenuItem asChild><Link to="/arquivos"><Archive />Arquivos</Link></DropdownMenuItem>
+      {adminUnidade && !admin && <><DropdownMenuSeparator /><DropdownMenuLabel>Minha unidade</DropdownMenuLabel><DropdownMenuItem asChild><Link to="/contas-unidade"><UsersRound />Contas da unidade</Link></DropdownMenuItem></>}
       {admin && <><DropdownMenuSeparator /><DropdownMenuLabel>Administração</DropdownMenuLabel><DropdownMenuItem asChild><Link to="/unidades"><Building2 />Gestão de unidades</Link></DropdownMenuItem><DropdownMenuItem asChild><Link to="/integrantes"><ContactRound />Integrantes e minutas</Link></DropdownMenuItem><DropdownMenuItem asChild><Link to="/contas"><UsersRound />Painel de contas</Link></DropdownMenuItem></>}
       <DropdownMenuSeparator /><DropdownMenuLabel>Visual do sistema</DropdownMenuLabel>
       <DropdownMenuItem onSelect={() => escolher('claro')}><Sun />Claro — SEI clássico{tema === 'claro' && <Check className="ml-auto" />}</DropdownMenuItem>

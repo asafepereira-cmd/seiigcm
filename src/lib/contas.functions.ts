@@ -14,7 +14,7 @@ export const listarContas = createServerFn({ method: 'GET' }).middleware([requir
   if (error) throw new Error('Não foi possível listar as contas.');
   const [{ data: roles }, { data: paineis }] = await Promise.all([
     supabaseAdmin.from('user_roles').select('user_id,role'),
-    supabaseAdmin.from('paineis').select('user_id,nome,funcao,pode_emitir,pode_assinar,pode_comentar,ativo,tipo_painel,setor,responsavel,unidade_id'),
+    supabaseAdmin.from('paineis').select('user_id,nome,funcao,pode_emitir,pode_assinar,pode_comentar,ativo,tipo_painel,setor,responsavel,unidade_id,admin_unidade,pode_criar_usuarios_unidade,tramitacao_escopo'),
   ]);
   const rolePor = new Map((roles ?? []).map(r => [r.user_id, r.role as string]));
   const painelPor = new Map((paineis ?? []).map(p => [p.user_id, p]));
@@ -72,7 +72,12 @@ export const atualizarPermissoes = createServerFn({ method: 'POST' }).middleware
     pode_comentar: z.boolean(),
     ativo: z.boolean(),
     unidade_id: z.string().uuid().nullable().optional(),
-  }).refine(v => v.tipo_painel !== 'setor' || v.setor.length > 2, 'Informe o setor.').parse(d))
+    admin_unidade: z.boolean().default(false),
+    pode_criar_usuarios_unidade: z.boolean().default(false),
+    tramitacao_escopo: z.enum(['unidade', 'todos']).default('todos'),
+  }).refine(v => v.tipo_painel !== 'setor' || v.setor.length > 2, 'Informe o setor.')
+    .refine(v => !v.admin_unidade || Boolean(v.unidade_id), 'Selecione uma unidade oficial para definir o gestor da unidade.')
+    .parse(d))
   .handler(async ({ data, context }) => {
     await exigirAdmin(context);
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
@@ -80,6 +85,9 @@ export const atualizarPermissoes = createServerFn({ method: 'POST' }).middleware
     const { error } = await supabaseAdmin.from('paineis').upsert({
       user_id: data.id, tipo_painel: data.tipo_painel, setor: data.setor, responsavel: data.responsavel, nome: data.tipo_painel==='setor'?data.setor:(data.nome || 'Painel'), funcao: data.tipo_painel==='setor'?'Setor':(data.funcao || 'Painel'),
       pode_emitir: data.pode_emitir, pode_assinar: data.pode_assinar, pode_comentar: data.pode_comentar, ativo: data.ativo, ...(data.unidade_id !== undefined ? { unidade_id: data.unidade_id } : {}),
+      admin_unidade: data.admin_unidade,
+      pode_criar_usuarios_unidade: data.admin_unidade ? data.pode_criar_usuarios_unidade : false,
+      tramitacao_escopo: data.tramitacao_escopo,
     });
     if (error) throw new Error('Não foi possível salvar as permissões.');
     return { ok: true };

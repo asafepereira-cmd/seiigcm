@@ -7,16 +7,16 @@ import { AppearanceMenu } from './AppearanceMenu';
 
 export function AppHeader() {
   const [admin, setAdmin] = useState(false);
+  const [adminUnidade, setAdminUnidade] = useState(false);
   const [nome, setNome] = useState("");
   useEffect(() => { supabase.from("user_roles").select("role").then(async ({ data }) => {
     const roles = (data ?? []).map(r => r.role as string);
     setAdmin(roles.includes("admin"));
     let completo = roles.includes("admin") ? "Asafe Felix" : roles.includes("pedagogica") ? "Nubia Andrade" : roles.includes("administrativa") ? "Adriana Domingues" : "";
-    if (!roles.includes("admin")) {
-      const { data: u } = await supabase.auth.getUser();
-      const { data: p } = await supabase.from("paineis").select("nome,pode_emitir,ativo").eq("user_id", u.user?.id ?? "").maybeSingle();
-      completo = p?.nome ?? completo;
-    }
+    const { data: u } = await supabase.auth.getUser();
+    const { data: p } = await supabase.from("paineis").select("nome,pode_emitir,ativo,admin_unidade,unidade_id").eq("user_id", u.user?.id ?? "").maybeSingle();
+    if (!roles.includes("admin")) completo = p?.nome ?? completo;
+    setAdminUnidade(Boolean(p?.admin_unidade && p?.unidade_id && p?.ativo !== false));
     const partes = completo.trim().split(/\s+/).filter(Boolean).map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase());
     setNome(partes.length > 1 ? `${partes[0]} ${partes[partes.length - 1]}` : partes[0] ?? "");
   }); }, []);
@@ -44,7 +44,7 @@ export function AppHeader() {
         <Link to="/painel" className="relative rounded-md px-2 py-1.5 hover:bg-primary-foreground/10" activeProps={{ className: "bg-primary-foreground/15" }} aria-label={pendentes ? `${admin ? "Admin" : "Painel"} — ${pendentes} para assinar` : undefined}>
           {admin ? "Admin" : "Painel"}{pendentes > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground">{pendentes > 9 ? "9+" : pendentes}</span>}
         </Link>
-        <AppearanceMenu admin={admin} /><ProfileMenu />
+        <AppearanceMenu admin={admin} adminUnidade={adminUnidade} /><ProfileMenu />
       </nav>
     </div><p className="sr-only">{nome ? `Olá! ${nome}` : ""}</p>
   </header>;

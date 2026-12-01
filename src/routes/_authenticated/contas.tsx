@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { NovaContaForm } from '@/components/NovaContaForm';
 import { listarContas, alterarEmail, alterarSenha, excluirConta, atualizarPermissoes } from '@/lib/contas.functions';
 import { listarUnidades } from '@/lib/unidades.functions';
-import { ordenarUnidadesHierarquia, siglaUnidade } from '@/lib/unidades';
+import { ordenarUnidadesHierarquia, siglaUnidade, type TramitacaoEscopo } from '@/lib/unidades';
 
 const options = queryOptions({ queryKey: ['contas'], queryFn: () => listarContas() });
 const unidadesOptions = queryOptions({ queryKey: ['unidades'], queryFn: () => listarUnidades() });
@@ -51,12 +51,12 @@ function Contas() {
   const [senhaId, setSenhaId] = useState<string | null>(null);
   const [emailId, setEmailId] = useState<string | null>(null);
   const [valor, setValor] = useState('');
-  const [perms, setPerms] = useState({ tipo_painel: 'individual' as 'individual'|'setor', setor: '', responsavel: '', nome: '', funcao: '', pode_emitir: false, pode_assinar: false, pode_comentar: false, ativo: true, unidade_id: null as string | null });
+  const [perms, setPerms] = useState({ tipo_painel: 'individual' as 'individual'|'setor', setor: '', responsavel: '', nome: '', funcao: '', pode_emitir: false, pode_assinar: false, pode_comentar: false, ativo: true, unidade_id: null as string | null, admin_unidade: false, pode_criar_usuarios_unidade: false, tramitacao_escopo: 'todos' as TramitacaoEscopo });
   const [busy, setBusy] = useState(false);
 
   function abrirPerms(c: Conta) {
     setEditando(c);
-    setPerms({ tipo_painel: c.painel?.tipo_painel === 'setor' ? 'setor' : 'individual', setor: c.painel?.setor ?? '', responsavel: c.painel?.responsavel ?? '', nome: c.painel?.nome ?? '', funcao: c.painel?.funcao ?? '', pode_emitir: c.painel?.pode_emitir ?? false, pode_assinar: c.painel?.pode_assinar ?? false, pode_comentar: c.painel?.pode_comentar ?? false, ativo: c.painel?.ativo ?? true, unidade_id: c.painel?.unidade_id ?? null });
+    setPerms({ tipo_painel: c.painel?.tipo_painel === 'setor' ? 'setor' : 'individual', setor: c.painel?.setor ?? '', responsavel: c.painel?.responsavel ?? '', nome: c.painel?.nome ?? '', funcao: c.painel?.funcao ?? '', pode_emitir: c.painel?.pode_emitir ?? false, pode_assinar: c.painel?.pode_assinar ?? false, pode_comentar: c.painel?.pode_comentar ?? false, ativo: c.painel?.ativo ?? true, unidade_id: c.painel?.unidade_id ?? null, admin_unidade: c.painel?.admin_unidade ?? false, pode_criar_usuarios_unidade: c.painel?.pode_criar_usuarios_unidade ?? false, tramitacao_escopo: c.painel?.tramitacao_escopo === 'unidade' ? 'unidade' : 'todos' });
   }
 
   return (
@@ -73,7 +73,7 @@ function Contas() {
                 <div className="mr-auto min-w-0">
                   <p className="truncate font-bold">{c.painel?.nome ?? c.email}</p>
                   <p className="truncate text-sm text-muted-foreground">{c.email} · {ROTULO[c.role] ?? c.role}{c.painel ? ` · ${c.painel.funcao}` : ''}</p>
-                  {c.painel && <p className="text-xs text-muted-foreground">{c.painel.ativo ? 'Ativa' : 'Desativada'} · {c.painel.pode_emitir ? 'Emite' : 'Não emite'} · {c.painel.pode_assinar ? 'Assina' : 'Não assina'} · {c.painel.pode_comentar ? 'Comenta' : 'Não comenta'}{c.painel.unidade_id ? ` · ${siglaUnidade(c.painel.unidade_id, unidades)}` : ''}</p>}
+                  {c.painel && <p className="text-xs text-muted-foreground">{c.painel.ativo ? 'Ativa' : 'Desativada'} · {c.painel.pode_emitir ? 'Emite' : 'Não emite'} · {c.painel.pode_assinar ? 'Assina' : 'Não assina'} · {c.painel.pode_comentar ? 'Comenta' : 'Não comenta'}{c.painel.unidade_id ? ` · ${siglaUnidade(c.painel.unidade_id, unidades)}` : ''}{c.painel.admin_unidade ? ' · Gestor da unidade' : ''}{c.painel.pode_criar_usuarios_unidade ? ' · Cria usuários' : ''} · {c.painel.tramitacao_escopo === 'unidade' ? 'Tramita só na unidade' : 'Tramita entre setores'}</p>}
                 </div>
                 <Button size="sm" variant="outline" onClick={() => abrirPerms(c)}>Alterar nome</Button>
                 <Button size="sm" variant="outline" onClick={() => { setEmailId(c.id); setValor(c.email); }}>Alterar e-mail</Button>
@@ -115,10 +115,31 @@ function Contas() {
             <div><Label htmlFor="perm-funcao">Função</Label><Input id="perm-funcao" value={perms.funcao} onChange={e => setPerms({ ...perms, funcao: e.target.value })} /></div>
             <div>
               <Label htmlFor="perm-unidade">Unidade oficial</Label>
-              <select id="perm-unidade" className="mt-1 h-9 w-full rounded-md border bg-card px-2 text-sm" value={perms.unidade_id ?? ''} onChange={e => setPerms({ ...perms, unidade_id: e.target.value || null })}>
+              <select id="perm-unidade" className="mt-1 h-9 w-full rounded-md border bg-card px-2 text-sm" value={perms.unidade_id ?? ''} onChange={e => { const next = e.target.value || null; setPerms({ ...perms, unidade_id: next, ...(next ? {} : { admin_unidade: false, pode_criar_usuarios_unidade: false }) }); }}>
                 <option value="">Sem unidade vinculada</option>
                 {opcoesUnidade.map(item => <option key={item.unidade.id} value={item.unidade.id}>{item.unidade.nome} ({item.siglaCompleta})</option>)}
               </select>
+            </div>
+            <div>
+              <Label htmlFor="perm-tramitacao">Regra de tramitação</Label>
+              <select id="perm-tramitacao" className="mt-1 h-9 w-full rounded-md border bg-card px-2 text-sm" value={perms.tramitacao_escopo} onChange={e => setPerms({ ...perms, tramitacao_escopo: e.target.value === 'unidade' ? 'unidade' : 'todos' })}>
+                <option value="todos">Pode enviar para outros setores</option>
+                <option value="unidade">Somente entre a unidade principal vinculada</option>
+              </select>
+            </div>
+            <div className="space-y-2 rounded-md border p-3">
+              <p className="text-xs font-semibold text-muted-foreground">Gestão da unidade</p>
+              <label className="flex items-center gap-2 text-sm">
+                <Checkbox disabled={!perms.unidade_id} checked={perms.admin_unidade} onCheckedChange={v => { const on = v === true; setPerms({ ...perms, admin_unidade: on, pode_criar_usuarios_unidade: on ? perms.pode_criar_usuarios_unidade : false }); }} />
+                Administrador / gestor da unidade vinculada
+              </label>
+              {perms.admin_unidade && (
+                <label className="flex items-center gap-2 pl-6 text-sm">
+                  <Checkbox checked={perms.pode_criar_usuarios_unidade} onCheckedChange={v => setPerms({ ...perms, pode_criar_usuarios_unidade: v === true })} />
+                  Pode criar usuários na unidade
+                </label>
+              )}
+              {!perms.unidade_id && <p className="text-xs text-muted-foreground">Vincule uma unidade oficial acima para habilitar a gestão da unidade.</p>}
             </div>
             {([['pode_emitir', 'Pode emitir docs'], ['pode_assinar', 'Pode enviar solicitações de assinatura'], ['pode_comentar', 'Pode comentar nos docs'], ['ativo', 'Conta ativa (desmarque para bloquear o acesso)']] as const).map(([k, l]) => (
               <label key={k} className="flex items-center gap-2 text-sm">

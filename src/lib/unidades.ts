@@ -11,6 +11,7 @@ export const unidadeSchema = z.object({
 }).refine(v => !v.id || v.id !== v.pai_id, 'Uma unidade não pode pertencer a si mesma.');
 
 export type Unidade = { id: string; nome: string; sigla: string; pai_id: string | null; ativa: boolean; pode_emitir: boolean; pode_receber: boolean };
+export type TramitacaoEscopo = 'unidade' | 'todos';
 
 export function caminhoUnidade(id: string, unidades: Unidade[]): Unidade[] {
   const caminho: Unidade[] = [];
@@ -31,6 +32,24 @@ export function siglaUnidade(id: string, unidades: Unidade[]) {
 export function unidadePermite(id: string, unidades: Unidade[], acao: 'emitir' | 'receber') {
   const caminho = caminhoUnidade(id, unidades);
   return caminho.length > 0 && caminho.every(u => u.ativa && (acao === 'emitir' ? u.pode_emitir : u.pode_receber));
+}
+
+export function unidadeRaizId(id: string | null | undefined, unidades: Unidade[]): string | null {
+  if (!id) return null;
+  const caminho = caminhoUnidade(id, unidades);
+  return caminho[0]?.id ?? null;
+}
+
+export function tramitacaoPermitidaEntreUnidades(
+  escopo: TramitacaoEscopo | null | undefined,
+  origemId: string | null | undefined,
+  destinoId: string | null | undefined,
+  unidades: Unidade[],
+): boolean {
+  if (escopo !== 'unidade') return true;
+  const raizOrigem = unidadeRaizId(origemId, unidades);
+  const raizDestino = unidadeRaizId(destinoId, unidades);
+  return Boolean(raizOrigem && raizDestino && raizOrigem === raizDestino);
 }
 
 export function descendentesUnidade(id: string, unidades: Unidade[]): Set<string> {

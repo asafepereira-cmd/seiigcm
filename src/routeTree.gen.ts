@@ -19,6 +19,7 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
 import { Route as AuthenticatedArquivosRouteImport } from './routes/_authenticated/arquivos'
 import { Route as AuthenticatedContasRouteImport } from './routes/_authenticated/contas'
+import { Route as AuthenticatedContasUnidadeRouteImport } from './routes/_authenticated/contas-unidade'
 import { Route as AuthenticatedHomeRouteImport } from './routes/_authenticated/home'
 import { Route as AuthenticatedIntegrantesRouteImport } from './routes/_authenticated/integrantes'
 import { Route as AuthenticatedPainelRouteImport } from './routes/_authenticated/painel'
@@ -79,6 +80,12 @@ const AuthenticatedContasRoute = AuthenticatedContasRouteImport.update({
   path: '/contas',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedContasUnidadeRoute =
+  AuthenticatedContasUnidadeRouteImport.update({
+    id: '/contas-unidade',
+    path: '/contas-unidade',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedHomeRoute = AuthenticatedHomeRouteImport.update({
   id: '/home',
   path: '/home',
@@ -137,6 +144,7 @@ export interface FileRoutesByFullPath {
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/arquivos': typeof AuthenticatedArquivosRoute
   '/contas': typeof AuthenticatedContasRoute
+  '/contas-unidade': typeof AuthenticatedContasUnidadeRoute
   '/home': typeof AuthenticatedHomeRoute
   '/integrantes': typeof AuthenticatedIntegrantesRoute
   '/painel': typeof AuthenticatedPainelRoute
@@ -157,6 +165,7 @@ export interface FileRoutesByTo {
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/arquivos': typeof AuthenticatedArquivosRoute
   '/contas': typeof AuthenticatedContasRoute
+  '/contas-unidade': typeof AuthenticatedContasUnidadeRoute
   '/home': typeof AuthenticatedHomeRoute
   '/integrantes': typeof AuthenticatedIntegrantesRoute
   '/painel': typeof AuthenticatedPainelRoute
@@ -179,6 +188,7 @@ export interface FileRoutesById {
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/_authenticated/arquivos': typeof AuthenticatedArquivosRoute
   '/_authenticated/contas': typeof AuthenticatedContasRoute
+  '/_authenticated/contas-unidade': typeof AuthenticatedContasUnidadeRoute
   '/_authenticated/home': typeof AuthenticatedHomeRoute
   '/_authenticated/integrantes': typeof AuthenticatedIntegrantesRoute
   '/_authenticated/painel': typeof AuthenticatedPainelRoute
@@ -201,6 +211,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource'
     | '/arquivos'
     | '/contas'
+    | '/contas-unidade'
     | '/home'
     | '/integrantes'
     | '/painel'
@@ -221,6 +232,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource'
     | '/arquivos'
     | '/contas'
+    | '/contas-unidade'
     | '/home'
     | '/integrantes'
     | '/painel'
@@ -242,6 +254,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource'
     | '/_authenticated/arquivos'
     | '/_authenticated/contas'
+    | '/_authenticated/contas-unidade'
     | '/_authenticated/home'
     | '/_authenticated/integrantes'
     | '/_authenticated/painel'
@@ -340,6 +353,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedContasRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/contas-unidade': {
+      id: '/_authenticated/contas-unidade'
+      path: '/contas-unidade'
+      fullPath: '/contas-unidade'
+      preLoaderRoute: typeof AuthenticatedContasUnidadeRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/home': {
       id: '/_authenticated/home'
       path: '/home'
@@ -409,6 +429,7 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedArquivosRoute: typeof AuthenticatedArquivosRoute
   AuthenticatedContasRoute: typeof AuthenticatedContasRoute
+  AuthenticatedContasUnidadeRoute: typeof AuthenticatedContasUnidadeRoute
   AuthenticatedHomeRoute: typeof AuthenticatedHomeRoute
   AuthenticatedIntegrantesRoute: typeof AuthenticatedIntegrantesRoute
   AuthenticatedPainelRoute: typeof AuthenticatedPainelRoute
@@ -419,6 +440,7 @@ interface AuthenticatedRouteRouteChildren {
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedArquivosRoute: AuthenticatedArquivosRoute,
   AuthenticatedContasRoute: AuthenticatedContasRoute,
+  AuthenticatedContasUnidadeRoute: AuthenticatedContasUnidadeRoute,
   AuthenticatedHomeRoute: AuthenticatedHomeRoute,
   AuthenticatedIntegrantesRoute: AuthenticatedIntegrantesRoute,
   AuthenticatedPainelRoute: AuthenticatedPainelRoute,
