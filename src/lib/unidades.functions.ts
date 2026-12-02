@@ -23,14 +23,15 @@ export const listarUnidades = createServerFn({ method: 'GET' }).middleware([requ
 export const listarGestaoUnidades = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   await exigirAdmin(context);
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
-  const [unidadesRes, integrantesRes, usuariosRes, rolesRes, paineisRes] = await Promise.all([
+  const [unidadesRes, integrantesRes, usuariosRes, rolesRes, paineisRes, vinculosRes] = await Promise.all([
     context.supabase.from('unidades').select('id,nome,sigla,pai_id,ativa,pode_emitir,pode_receber').order('nome').limit(500),
     context.supabase.from('integrantes').select('id,nome,funcao,situacao,unidade,unidade_id').order('nome').limit(500),
     supabaseAdmin.auth.admin.listUsers({ perPage: 100 }),
     supabaseAdmin.from('user_roles').select('user_id,role'),
     supabaseAdmin.from('paineis').select('user_id,nome,funcao,tipo_painel,setor,ativo,pode_emitir,unidade_id'),
+    supabaseAdmin.from('usuario_unidades').select('user_id,unidade_id,admin_unidade'),
   ]);
-  if (unidadesRes.error || integrantesRes.error || usuariosRes.error) {
+  if (unidadesRes.error || integrantesRes.error || usuariosRes.error || vinculosRes.error) {
     throw new Error('Não foi possível carregar a gestão de unidades.');
   }
   const rolePor = new Map((rolesRes.data ?? []).map(r => [r.user_id, r.role as string]));
@@ -49,6 +50,7 @@ export const listarGestaoUnidades = createServerFn({ method: 'GET' }).middleware
   });
   return {
     unidades: (unidadesRes.data ?? []) as Unidade[],
+    vinculos: (vinculosRes.data ?? []) as Array<{ user_id: string; unidade_id: string; admin_unidade: boolean }>,
     contas,
     integrantes: (integrantesRes.data ?? []) as Array<{
       id: string; nome: string; funcao: string; situacao: string; unidade: string; unidade_id: string | null;

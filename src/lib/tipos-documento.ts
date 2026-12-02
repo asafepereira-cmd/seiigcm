@@ -2,7 +2,7 @@ export type ModeloTipo = { vocativo: string; corpo: string; fecho: string };
 
 export const CATALOGO_TIPOS: { grupo: string; tipos: string[] }[] = [
   { grupo: 'Correspondência', tipos: ['Ofício', 'Memorando', 'Despacho', 'Circular', 'Notificação'] },
-  { grupo: 'Atos normativos', tipos: ['Ordem de Serviço', 'Edital'] },
+  { grupo: 'Atos normativos', tipos: ['Portaria', 'Ordem de Serviço', 'Edital'] },
   { grupo: 'Registros', tipos: ['Ata', 'Relatório', 'Certidão', 'Declaração'] },
   { grupo: 'Solicitações', tipos: ['Requerimento'] },
   { grupo: 'Instrumentos', tipos: ['Termo', 'Contrato'] },

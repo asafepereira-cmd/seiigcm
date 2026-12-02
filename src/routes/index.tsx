@@ -31,7 +31,8 @@ import { gerarPDF } from "@/lib/pdf";
 import { carregarExtras } from "@/lib/assinaturas-eletronicas";
 import { podeEditarDocumento } from "@/lib/document-access";
 import { proximoNumeroDocumento } from "@/lib/document-numbering";
-import { siglaSetor, dataExtenso, modeloGravacao, numeroFormatado, numeroValido, type Documento, type Participante } from "@/lib/documento";
+import { modeloGravacao, type Documento, type Participante } from "@/lib/documento";
+import { listarUnidadesEmissao } from '@/lib/emissao.functions';
 
 export const Route = createFileRoute("/")({
   validateSearch: (s: Record<string, unknown>): { id?: string; processo?: string } => ({ ...(typeof s["id"] === "string" ? {id:s["id"]} : {}), ...(typeof s["processo"] === "string" ? {processo:s["processo"]} : {}) }),
@@ -64,6 +65,8 @@ function Editor() {
   const { id, processo } = Route.useSearch();
   const navigate = useNavigate();
   const [doc, setDoc] = useState<Documento | null>(null);
+  const [unidades, setUnidades] = useState<Awaited<ReturnType<typeof listarUnidadesEmissao>>['unidades']>([]);
+  const [unidadeId, setUnidadeId] = useState('');
   const [docId, setDocId] = useState<string | undefined>(id);
   const [listaTexto, setListaTexto] = useState("");
   const [instrucoes, setInstrucoes] = useState("");
@@ -72,6 +75,7 @@ function Editor() {
   const [uploading, setUploading] = useState(false);
   const [generating, setGenerating] = useState(false);
   const listRecipients = useServerFn(destinatarios);
+  const loadUnits = useServerFn(listarUnidadesEmissao);
   const loadSigners = useServerFn(signatariosDocumento);
   const [panelType,setPanelType] = useState('individual');
   const [documentStatus,setDocumentStatus] = useState('desenvolvendo');
@@ -125,37 +129,56 @@ function Editor() {
 
   useEffect(() => {
     if (!ready) return;
+    let cancelled = false;
     setDocId(id);
-    if (id) {
-      supabase.from("documentos").select("dados,criado_por,status,analise_admin,processo_id,versao").eq("id", id).single().then(async ({ data }) => {
-        if (!data || !podeEditarDocumento(isAdmin, session?.user.id ?? '', data)) {
-          toast.error("Este documento não está disponível para edição.");
-          navigate({to:'/historico'});
-          return;
-        }
-        if (data) {
+    setDoc(null);
+    void (async () => {
+      try {
+        const [unidadesResult, { data: titular }] = await Promise.all([
+          loadUnits(),
+          supabase.from('paineis').select('nome,funcao,tipo_painel,setor,responsavel').eq('user_id', session?.user.id ?? '').maybeSingle(),
+        ]);
+        if (cancelled) return;
+        setUnidades(unidadesResult.unidades);
+        if (id) {
+          const { data } = await supabase.from('documentos').select('dados,criado_por,status,analise_admin,processo_id,versao,unidade_id').eq('id', id).single();
+          if (cancelled) return;
+          if (!data || !podeEditarDocumento(isAdmin, session?.user.id ?? '', data)) {
+            toast.error('Este documento não está disponível para edição.');
+            navigate({ to: '/historico' });
+            return;
+          }
           setDocumentStatus(data.status);
           const d = data.dados as unknown as Documento;
-          const loaded = await comProcesso(d, data.processo_id);
+          const unidadeDocumento = data.unidade_id ?? d.unidade_id;
+          const loaded = await comProcesso({ ...d, ...(unidadeDocumento ? { unidade_id: unidadeDocumento } : {}) }, data.processo_id);
+          if (cancelled) return;
+          setUnidadeId(data.unidade_id ?? '');
           setDoc(loaded);
           setSavedSnapshot(JSON.stringify(loaded));
           setActiveProcess(data.processo_id);
-          const {data:signatures} = await supabase.from('solicitacoes_assinatura').select('assinado_em').eq('documento_id',id).eq('versao',data.versao).like('gestora','emissor:%').not('assinado_em','is',null);
-          setAuthorSigned(!!signatures?.length);
+          const { data: signatures } = await supabase.from('solicitacoes_assinatura').select('assinado_em').eq('documento_id', id).eq('versao', data.versao).like('gestora', 'emissor:%').not('assinado_em', 'is', null);
+          if (!cancelled) setAuthorSigned(!!signatures?.length);
           setListaTexto(listaParaTexto(d.lista));
+        } else {
+          setAuthorSigned(false); setSavedSnapshot(''); setActiveProcess(processo ?? null);
+          if (!isAdmin && !titular) { toast.error('Seu painel precisa de nome e função.'); navigate({ to: '/painel' }); return; }
+          const unidade = unidadesResult.unidades[0];
+          if (!unidade) throw new Error('Sua conta precisa estar vinculada a uma unidade com emissão liberada.');
+          const numero = await proximoNumeroDocumento('Ofício', unidade.id);
+          if (cancelled) return;
+          const model = { ...modeloGravacao(numero, !isAdmin && titular ? titular : undefined), unidade_id: unidade.id, sigla: unidade.siglaCompleta };
+          setUnidadeId(unidade.id);
+          setDocumentStatus('desenvolvendo');
+          if (titular?.tipo_painel === 'setor') { model.setor = titular.setor; model.de = titular.setor; model.assinante = ''; model.cargo = ''; }
+          setDoc(await comProcesso(model, processo));
+          setListaTexto('');
         }
-      });
-    } else {
-      setAuthorSigned(false); setSavedSnapshot(''); setActiveProcess(processo ?? null);
-      Promise.all([proximoNumeroDocumento('Ofício', new Date().getFullYear()), supabase.from('paineis').select('nome,funcao,tipo_painel,setor,responsavel').eq('user_id',session?.user.id ?? '').maybeSingle()]).then(async ([n, {data: titular}]) => {
-        if (!isAdmin && !titular) { toast.error('Seu painel precisa de nome e função.'); navigate({to:'/painel'}); return; }
-        const model = modeloGravacao(n, !isAdmin && titular ? titular : undefined);
-        setDocumentStatus('desenvolvendo');
-        if(titular?.tipo_painel==='setor') { model.setor=titular.setor;model.de=titular.setor;model.sigla=siglaSetor(titular.setor);model.assinante='';model.cargo=''; }
-        setDoc(await comProcesso(model, processo));
-        setListaTexto("");
-      }).catch(error => toast.error(error instanceof Error ? error.message : 'Falha ao consultar numeração.'));
-    }
+      } catch (error) {
+        if (!cancelled) toast.error(error instanceof Error ? error.message : 'Não foi possível preparar o documento.');
+      }
+    })();
+    return () => { cancelled = true; };
   }, [ready, id, isAdmin, session?.user.id, processo]);
 
   if (!ready || !doc) return null;
@@ -181,20 +204,17 @@ function Editor() {
 
   async function salvar() {
     if (!session?.user.id) { toast.error('Entre novamente para salvar.'); return; }
-    if (!numeroValido(full.numero)) { toast.error('Informe um número inteiro maior que zero.'); return; }
+    if (!docId && !full.unidade_id) { toast.error('Selecione a unidade de origem.'); return; }
     if (!precisaSalvar(full, savedSnapshot, docId)) return docId;
     setSaving(true);
-    let dados = full;
-    let {data:saved,error} = await supabase.rpc('salvar_documento',{_id:(docId ?? null) as string,_dados:dados as never,_processo:(processo ?? null) as string});
-    if (error && !docId && /número já está utilizado/i.test(error.message)) {
-      try { const numero = await proximoNumeroDocumento(full.tipo, full.ano); dados = { ...full, numero }; ({data:saved,error} = await supabase.rpc('salvar_documento',{_id:null as unknown as string,_dados:dados as never,_processo:(processo ?? null) as string})); if (!error) toast.info(`Número ajustado automaticamente para ${String(numero).padStart(3,'0')}.`); } catch { /* mantém erro original */ }
-    }
-    const res = error || !saved ? {error:error??new Error('Falha'),data:null} : await supabase.from('documentos').select('id,dados,status,versao').eq('id',saved).single();
+    const { data: saved, error } = await supabase.rpc('salvar_documento', { _id: (docId ?? null) as string, _dados: full as never, _processo: (processo ?? null) as string });
+    const res = error || !saved ? {error:error??new Error('Falha'),data:null} : await supabase.from('documentos').select('id,dados,status,versao,unidade_id').eq('id',saved).single();
     setSaving(false);
     if (res.error || !res.data) return toast.error(res.error?.message ?? "Erro ao salvar"), undefined;
     setDocumentStatus(res.data.status);
     setDocId(res.data.id);
     const savedDoc = res.data.dados as unknown as Documento;
+    setUnidadeId(res.data.unidade_id ?? savedDoc.unidade_id ?? '');
     setDoc(savedDoc);
     setSavedSnapshot(JSON.stringify(savedDoc));
     const { data: signatures } = await supabase.from('solicitacoes_assinatura').select('id').eq('documento_id',res.data.id).eq('versao',res.data.versao).like('gestora','emissor:%').not('assinado_em','is',null);
@@ -251,6 +271,37 @@ function Editor() {
     } catch (error) { toast.error(error instanceof Error ? error.message : 'Não foi possível gerar o PDF.'); }
     finally { setGenerating(false); }
   }
+
+  async function alterarTipo(tipo: string) {
+    const atual = doc;
+    if (!atual || docId || !unidadeId) return;
+    if (tipoLivre(tipo) && atual.corpo.trim() && !confirm('Este tipo começa em branco. Limpar o texto atual?')) return;
+    setSaving(true);
+    try {
+      const numero = await proximoNumeroDocumento(tipo, unidadeId);
+      const m = modeloTipo(tipo);
+      setDoc(current => current ? { ...current, tipo, numero, ...(tipoLivre(tipo) ? { para: '', de: '', assunto: '', vocativo: '', corpo: '', fecho: '', corpoFormatado: undefined, lista: [], tituloLista: '' } : m && !current.corpo.trim() ? { vocativo: m.vocativo, corpo: m.corpo, fecho: m.fecho, corpoFormatado: undefined } : {}) } : current);
+      if (tipoLivre(tipo)) setListaTexto('');
+    } catch (error) { toast.error(error instanceof Error ? error.message : 'Falha ao consultar numeração.'); }
+    finally { setSaving(false); }
+  }
+
+  async function alterarUnidade(novaUnidadeId: string) {
+    const atual = doc;
+    if (!atual || docId || !novaUnidadeId || novaUnidadeId === unidadeId) return;
+    const unidade = unidades.find(item => item.id === novaUnidadeId);
+    if (!unidade) return;
+    setSaving(true);
+    try {
+      const tipo = atual.tipo === 'Portaria' && !unidade.podePortaria ? 'Ofício' : atual.tipo;
+      const numero = await proximoNumeroDocumento(tipo, novaUnidadeId);
+      setUnidadeId(novaUnidadeId);
+      setDoc(current => current ? { ...current, tipo, numero, unidade_id: novaUnidadeId, sigla: unidade.siglaCompleta } : current);
+    } catch (error) { toast.error(error instanceof Error ? error.message : 'Falha ao consultar numeração da unidade.'); }
+    finally { setSaving(false); }
+  }
+
+  const unidadeAtual = unidades.find(item => item.id === unidadeId);
   return (
     <div className="min-h-screen">
       <AppHeader />
@@ -277,31 +328,25 @@ function Editor() {
           </div>
 
           <Group title="Identificação">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <F label="Tipo">
-                <select disabled={!!docId || saving} aria-label="Tipo do documento" className="h-9 w-full rounded-md border border-input bg-card px-2 text-sm" value={doc.tipo} onChange={async (e) => {
-                  const tipo = e.target.value;
-                  setSaving(true);
-                  try {
-                    const numero = await proximoNumeroDocumento(tipo, doc.ano);
-                    const m = modeloTipo(tipo);
-                    if (tipoLivre(tipo) && doc.corpo.trim() && !confirm('Este tipo começa em branco. Limpar o texto atual?')) return;
-                    setDoc(current => current ? { ...current, tipo, numero, ...(tipoLivre(tipo) ? { para: '', de: '', assunto: '', vocativo: '', corpo: '', fecho: '', corpoFormatado: undefined, lista: [], tituloLista: '' } : m && !current.corpo.trim() ? { vocativo: m.vocativo, corpo: m.corpo, fecho: m.fecho, corpoFormatado: undefined } : {}) } : current);
-                    if (tipoLivre(tipo)) setListaTexto('');
-                  } catch (error) { toast.error(error instanceof Error ? error.message : 'Falha ao consultar numeração.'); }
-                  finally { setSaving(false); }
-                }}>
-                  {CATALOGO_TIPOS.map(g => <optgroup key={g.grupo} label={g.grupo}>{g.tipos.map(t => <option key={t}>{t}</option>)}</optgroup>)}
+            <div className="grid gap-3 sm:grid-cols-2">
+              <F label="Tipo de documento">
+                <select disabled={!!docId || saving} aria-label="Tipo do documento" className="h-9 w-full rounded-md border border-input bg-card px-2 text-sm" value={doc.tipo} onChange={e => void alterarTipo(e.target.value)}>
+                  {CATALOGO_TIPOS.map(g => {
+                    const tipos = g.tipos.filter(t => t !== 'Portaria' || unidadeAtual?.podePortaria || doc.tipo === t);
+                    return tipos.length ? <optgroup key={g.grupo} label={g.grupo}>{tipos.map(t => <option key={t}>{t}</option>)}</optgroup> : null;
+                  })}
                   {!TIPOS_DOCUMENTO.includes(doc.tipo) && <option>{doc.tipo}</option>}
                 </select>
               </F>
-              <F label="Número"><Input aria-label="Número do documento" type="number" min={1} step={1} value={doc.numero} onChange={(e) => set("numero", Number(e.target.value))} /></F>
-              <F label="Ano"><Input type="number" disabled={!!docId} value={doc.ano} onChange={(e) => set("ano", Number(e.target.value))} /></F>
-              <F label="Sigla"><Input value={doc.sigla} onChange={(e) => set("sigla", e.target.value)} /></F>
-              {doc.tipo === 'Edital' && <F label="Classificação do edital" className="col-span-2 sm:col-span-4"><Input aria-label="Classificação do edital" placeholder="Interno, público…" maxLength={200} value={doc.editalQualificador ?? ''} onChange={e=>set('editalQualificador',e.target.value)}/></F>}
-              <F label="Cidade"><Input value={doc.cidade} onChange={(e) => set("cidade", e.target.value)} /></F>
-              <F label="Data" className="col-span-1 sm:col-span-3"><Input type="date" value={doc.data} onChange={(e) => set("data", e.target.value)} /></F>
+              <F label="Unidade de origem">
+                <select disabled={!!docId || saving} aria-label="Unidade de origem" className="h-9 w-full rounded-md border border-input bg-card px-2 text-sm" value={unidadeId} onChange={e => void alterarUnidade(e.target.value)}>
+                  {!unidadeAtual && <option value={unidadeId}>{doc.sigla || 'Unidade histórica'}</option>}
+                  {unidades.map(unidade => <option key={unidade.id} value={unidade.id}>{unidade.siglaCompleta} — {unidade.nome}</option>)}
+                </select>
+              </F>
+              {doc.tipo === 'Edital' && <F label="Classificação do edital" className="sm:col-span-2"><Input aria-label="Classificação do edital" placeholder="Interno, público…" maxLength={200} value={doc.editalQualificador ?? ''} onChange={e=>set('editalQualificador',e.target.value)}/></F>}
             </div>
+            <p className="text-xs text-muted-foreground">Número, ano, data, cidade e sigla são definidos automaticamente no salvamento.</p>
           </Group>
 
           {!documentoSemDestinatario(doc.tipo) && <Group title="Destinatário">

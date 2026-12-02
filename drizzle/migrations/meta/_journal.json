@@ -260,6 +260,13 @@
       "when": 1796157949755,
       "tag": "0036_gestao_unidade_tramitacao",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1796181973334,
+      "tag": "0037_automacao_documentos_por_unidade",
+      "breakpoints": true
     }
   ]
 }

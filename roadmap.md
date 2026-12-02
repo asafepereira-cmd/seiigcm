@@ -1,5 +1,11 @@
 # Roadmap
 
+## Pedido 02/12 — emissão oficial por unidade
+- [x] Automatizar número, ano, data, cidade e sigla; editor somente com tipo e unidade de origem
+- [x] Numerar de forma atômica por unidade, tipo e ano, preservando documentos antigos
+- [x] Permitir múltiplas lotações e restringir Portaria a gestores da unidade escolhida
+- [x] Compilação limpa; testes não executados a pedido do usuário
+
 ## Pedido 27/11 — gestão de unidades
 - [x] Cadastro e edição de unidades/subunidades com ativação, emissão e recebimento
 - [x] Vincular contas e integrantes às unidades oficiais

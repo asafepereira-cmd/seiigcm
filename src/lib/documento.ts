@@ -18,6 +18,7 @@ export function assinantesDespacho(opcao?: Despacho) {
 
 export type Documento = {
   setor?: string;
+  unidade_id?: string;
   tipo: string;
   editalQualificador?: string;
   numero: number;

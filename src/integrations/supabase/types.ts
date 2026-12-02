@@ -362,6 +362,7 @@ export type Database = {
           setor_id: string | null
           status: string
           tipo: string
+          unidade_id: string | null
           updated_at: string
           versao: number
         }
@@ -383,6 +384,7 @@ export type Database = {
           setor_id?: string | null
           status?: string
           tipo?: string
+          unidade_id?: string | null
           updated_at?: string
           versao?: number
         }
@@ -403,6 +405,7 @@ export type Database = {
           setor_id?: string | null
           status?: string
           tipo?: string
+          unidade_id?: string | null
           updated_at?: string
           versao?: number
         }
@@ -412,6 +415,13 @@ export type Database = {
             columns: ["processo_id"]
             isOneToOne: false
             referencedRelation: "processos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "documentos_unidade_id_fkey"
+            columns: ["unidade_id"]
+            isOneToOne: false
+            referencedRelation: "unidades"
             referencedColumns: ["id"]
           },
         ]
@@ -1028,6 +1038,36 @@ export type Database = {
         }
         Relationships: []
       }
+      usuario_unidades: {
+        Row: {
+          admin_unidade: boolean
+          created_at: string
+          unidade_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          admin_unidade?: boolean
+          created_at?: string
+          unidade_id: string
+          user_id: string
+        }
+        Update: {
+          admin_unidade?: boolean
+          created_at?: string
+          unidade_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "usuario_unidades_unidade_id_fkey"
+            columns: ["unidade_id"]
+            isOneToOne: false
+            referencedRelation: "unidades"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -1150,8 +1190,16 @@ export type Database = {
         Returns: boolean
       }
       pode_emitir: { Args: { _uid: string }; Returns: boolean }
+      pode_emitir_portaria: {
+        Args: { _uid: string; _unidade: string }
+        Returns: boolean
+      }
       proximo_numero_documento: {
         Args: { _ano: number; _tipo: string }
+        Returns: number
+      }
+      proximo_numero_documento_unidade: {
+        Args: { _tipo: string; _unidade: string }
         Returns: number
       }
       registrar_assinatura: {
@@ -1163,6 +1211,7 @@ export type Database = {
         Args: { _dados: Json; _id: string; _processo?: string }
         Returns: string
       }
+      sigla_unidade_completa: { Args: { _id: string }; Returns: string }
       submeter_analise: { Args: { _id: string }; Returns: undefined }
       tramitacao_permitida: {
         Args: { _destinatario: string; _remetente: string }
@@ -1173,6 +1222,10 @@ export type Database = {
         Returns: boolean
       }
       unidade_raiz: { Args: { _id: string }; Returns: string }
+      usuario_pode_emitir_unidade: {
+        Args: { _uid: string; _unidade: string }
+        Returns: boolean
+      }
     }
     Enums: {
       app_role: "admin" | "pedagogica" | "administrativa" | "emissor"

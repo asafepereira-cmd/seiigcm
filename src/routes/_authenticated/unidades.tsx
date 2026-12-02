@@ -11,7 +11,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useRequireSession } from '@/hooks/use-session';
 import { descendentesUnidade, ordenarUnidadesHierarquia, siglaUnidade, unidadePermite, type Unidade } from '@/lib/unidades';
-import { listarGestaoUnidades, salvarUnidade, vincularContaUnidade, vincularIntegranteUnidade } from '@/lib/unidades.functions';
+import { listarGestaoUnidades, salvarUnidade, vincularIntegranteUnidade } from '@/lib/unidades.functions';
+import { alternarVinculoContaUnidade } from '@/lib/emissao.functions';
 
 export const Route = createFileRoute('/_authenticated/unidades')({
   head: () => ({ meta: [
@@ -33,7 +34,7 @@ function UnidadesPage() {
   const { ready, isAdmin } = useRequireSession(false);
   const carregarFn = useServerFn(listarGestaoUnidades);
   const salvarFn = useServerFn(salvarUnidade);
-  const vincularContaFn = useServerFn(vincularContaUnidade);
+  const vincularContaFn = useServerFn(alternarVinculoContaUnidade);
   const vincularIntegranteFn = useServerFn(vincularIntegranteUnidade);
 
   const [dados, setDados] = useState<DadosGestao>();
@@ -84,11 +85,11 @@ function UnidadesPage() {
     } finally { setBusy(false); }
   }
 
-  async function alternarConta(userId: string, unidadeId: string | null) {
+  async function alternarConta(userId: string, unidadeId: string, vinculado: boolean) {
     setBusy(true);
     try {
-      await vincularContaFn({ data: { userId, unidadeId } });
-      toast.success(unidadeId ? 'Conta vinculada à unidade.' : 'Vínculo da conta removido.');
+      await vincularContaFn({ data: { userId, unidadeId, vinculado: !vinculado } });
+      toast.success(vinculado ? 'Vínculo da conta removido.' : 'Conta vinculada à unidade.');
       await carregar();
     } catch (err) { toast.error(err instanceof Error ? err.message : 'Erro ao atualizar vínculo.'); }
     finally { setBusy(false); }
@@ -135,7 +136,7 @@ function UnidadesPage() {
         ) : (
           <ul className="space-y-3">
             {arvore.map(({ unidade: u, nivel, siglaCompleta }) => {
-              const contasDaUnidade = (dados?.contas ?? []).filter(c => c.unidade_id === u.id);
+              const contasDaUnidade = (dados?.contas ?? []).filter(c => dados?.vinculos.some(v => v.user_id === c.id && v.unidade_id === u.id));
               const integrantesDaUnidade = (dados?.integrantes ?? []).filter(i => i.unidade_id === u.id);
               const emiteEfetivo = unidadePermite(u.id, unidades, 'emitir');
               const recebeEfetivo = unidadePermite(u.id, unidades, 'receber');
@@ -205,7 +206,7 @@ function UnidadesPage() {
         <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Vínculos — {vinculoUnidade?.nome}</DialogTitle>
-            <DialogDescription>Associe contas de acesso e integrantes cadastrados a esta unidade.</DialogDescription>
+            <DialogDescription>Associe contas e integrantes. Uma mesma conta pode participar de várias unidades e subunidades.</DialogDescription>
           </DialogHeader>
           {vinculoUnidade && dados && (
             <div className="space-y-6">
@@ -214,15 +215,15 @@ function UnidadesPage() {
                 {!dados.contas.length ? <p className="text-sm text-muted-foreground">Nenhuma conta cadastrada.</p> : (
                   <ul className="divide-y rounded-md border">
                     {dados.contas.map(c => {
-                      const vinculada = c.unidade_id === vinculoUnidade.id;
-                      const outra = c.unidade_id && !vinculada ? siglaUnidade(c.unidade_id, unidades) : null;
+                      const vinculada = dados.vinculos.some(v => v.user_id === c.id && v.unidade_id === vinculoUnidade.id);
+                      const outras = dados.vinculos.filter(v => v.user_id === c.id && v.unidade_id !== vinculoUnidade.id).map(v => siglaUnidade(v.unidade_id, unidades));
                       return (
                         <li key={c.id} className="flex flex-wrap items-center gap-2 p-3 text-sm">
                           <div className="min-w-0 flex-1">
                             <p className="truncate font-medium">{c.nome}</p>
-                            <p className="truncate text-xs text-muted-foreground">{c.email}{outra ? ` · Atual: ${outra}` : ''}</p>
+                            <p className="truncate text-xs text-muted-foreground">{c.email}{outras.length ? ` · Outras: ${outras.join(', ')}` : ''}</p>
                           </div>
-                          <Button size="sm" variant={vinculada ? 'destructive' : 'outline'} disabled={busy} onClick={() => void alternarConta(c.id, vinculada ? null : vinculoUnidade.id)}>
+                          <Button size="sm" variant={vinculada ? 'destructive' : 'outline'} disabled={busy} onClick={() => void alternarConta(c.id, vinculoUnidade.id, vinculada)}>
                             {vinculada ? 'Desvincular' : 'Vincular'}
                           </Button>
                         </li>
