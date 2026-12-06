@@ -1,7 +1,7 @@
 import type { Documento } from "./documento";
-import { dataExtenso, identificacaoDocumento, documentoSemDestinatario } from "./documento";
+import { dataExtenso, identificacaoDocumento, documentoSemDestinatario, usaIdentificacaoLivre, textoIdentificacao } from "./documento";
 import { dataHora, type ExtrasPDF } from "./assinaturas-eletronicas";
-import { fontStyle, richBlocks, wrapRichParagraph, unirTrechos, type TextRun } from "./rich-text";
+import { fontStyle, richBlocks, plainToRich, wrapRichParagraph, unirTrechos, type TextRun, type RichNode } from "./rich-text";
 import signatureSeal from '@/assets/seii-signature-seal.png.asset.json';
 import { identidadeAssinatura } from './signature-identity';
 import { LEMA_ESTADUAL, GOVERNO_ESTADUAL, VALIDACAO_ASSINATURA, corrigirNome } from './document-identity';
@@ -112,8 +112,40 @@ export async function gerarPDF(doc: Documento, salvar = true, extras: ExtrasPDF 
     });
   };
 
+  const formattedParagraphs = (content: RichNode, identification = false) => {
+    const measure = (run: TextRun) => { pdf.setFont('times', fontStyle(run)); pdf.setFontSize(run.fontSize ?? 12); const width = pdf.getTextWidth(run.text); pdf.setFontSize(12); return width; };
+    for (const block of richBlocks(content)) {
+      const left = ML + block.indent * 12.5, width = TW - block.indent * 12.5;
+      for (const line of wrapRichParagraph(block.runs, width, measure)) {
+        const lineSize = Math.max(12, ...line.runs.map(run => run.fontSize ?? 12));
+        const lh = lineSize * PT_MM * (identification ? 1.26 : block.lineSpacing);
+        ensure(lh);
+        const naturalWidth = line.runs.reduce((sum, run) => sum + measure(run), 0);
+        const spaces = line.runs.filter(run => run.text === ' ').length;
+        const extra = !identification && block.align === 'justify' && line.justify && spaces ? Math.max(0, (width - naturalWidth) / spaces) : 0;
+        let x = !identification && block.align === 'center' ? left + (width - naturalWidth) / 2 : !identification && block.align === 'right' ? left + width - naturalWidth : left;
+        for (const run of line.runs) {
+          pdf.setFont('times', fontStyle(run)); pdf.setFontSize(run.fontSize ?? 12);
+          const runWidth = pdf.getTextWidth(run.text) + (run.text === ' ' ? extra : 0);
+          pdf.text(run.text, x, y);
+          if (run.underline) { pdf.setLineWidth(0.2); pdf.line(x, y + 0.7, x + runWidth, y + 0.7); }
+          x += runWidth;
+        }
+        pdf.setFontSize(12); y += lh;
+      }
+      if (!block.runs.length) { ensure(LH); y += LH; }
+      if (!identification) y += LH * 0.7;
+    }
+    pdf.setFont('times', 'normal');
+  };
+
   pdf.setFontSize(12);
-  if (!documentoSemDestinatario(doc.tipo)) {
+  if (usaIdentificacaoLivre(doc.tipo)) {
+    if (textoIdentificacao(doc).trim()) {
+      formattedParagraphs(doc.identificacaoFormatada ?? plainToRich(textoIdentificacao(doc)), true);
+      y += LH * 0.7;
+    }
+  } else if (!documentoSemDestinatario(doc.tipo)) {
     labelLine("Para:", doc.para, true);
     labelLine("De:", doc.de, true);
     y += LH * 0.7;
@@ -140,32 +172,7 @@ export async function gerarPDF(doc: Documento, salvar = true, extras: ExtrasPDF 
 
   if (doc.vocativo.trim()) paragraph(doc.vocativo.trim());
   if (doc.corpoFormatado) {
-    const measure = (run: TextRun) => { pdf.setFont("times", fontStyle(run)); pdf.setFontSize(run.fontSize ?? 12); const w = pdf.getTextWidth(run.text); pdf.setFontSize(12); return w; };
-    richBlocks(doc.corpoFormatado).forEach((block) => {
-      const left = ML + block.indent * 12.5, width = TW - block.indent * 12.5;
-      wrapRichParagraph(block.runs, width, measure).forEach((line) => {
-        const lineSize = Math.max(12, ...line.runs.map((r) => r.fontSize ?? 12));
-        const lh = LH * lineSize / 12;
-        ensure(lh);
-        const naturalWidth = line.runs.reduce((sum, run) => sum + measure(run), 0);
-        const spaces = line.runs.reduce((sum, run) => sum + (run.text === " " ? 1 : 0), 0);
-        const extra = block.align === 'justify' && line.justify && spaces ? Math.max(0, (width - naturalWidth) / spaces) : 0;
-        let x = block.align === 'center' ? left + (width - naturalWidth) / 2 : block.align === 'right' ? left + width - naturalWidth : left;
-        line.runs.forEach((run) => {
-          pdf.setFont("times", fontStyle(run));
-          pdf.setFontSize(run.fontSize ?? 12);
-          const width = pdf.getTextWidth(run.text) + (run.text === " " ? extra : 0);
-          pdf.text(run.text, x, y);
-          if (run.underline) { pdf.setLineWidth(0.2); pdf.line(x, y + 0.7, x + width, y + 0.7); }
-          x += width;
-        });
-        pdf.setFontSize(12);
-        y += lh;
-      });
-      if (!block.runs.length) y += LH;
-      y += LH * 0.7;
-    });
-    pdf.setFont("times", "normal");
+    formattedParagraphs(doc.corpoFormatado);
   } else doc.corpo
     .split(/\n\s*\n/)
     .map((p) => p.replace(/\s*\n\s*/g, " ").trim())

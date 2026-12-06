@@ -11,6 +11,6 @@ describe('perfil e edital',()=>{
     expect(profileNameInput.parse({nome:'Maria Silva',id:'outro',pode_emitir:true})).toEqual({nome:'Maria Silva'});
   });
   it('edital usa classificação livre com sequência e sigla',()=>{
-    expect(identificacaoDocumento({...modeloGravacao(1),tipo:'Edital',ano:2026,sigla:'CEMXXXIII/GCM',editalQualificador:'Interno'})).toBe('EDITAL INTERNO 001/2026 - CEMXXXIII/GCM');
+    expect(identificacaoDocumento({...modeloGravacao(1),tipo:'Edital',ano:2026,sigla:'CEMXXXIII/GCM',editalQualificador:'Interno'})).toBe('EDITAL INTERNO 001/2026/CEMXXXIII/GCM');
   });
 });

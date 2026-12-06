@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { modeloGravacao, identificacaoDocumento, numeroValido } from '@/lib/documento';
+import { modeloGravacao, identificacaoDocumento, numeroValido, usaIdentificacaoLivre, textoIdentificacao, identificacaoDestinatario } from '@/lib/documento';
 
 describe('numeração e documentos internos', () => {
   it('aceita a numeração manual 008', () => {
@@ -16,8 +16,22 @@ describe('numeração e documentos internos', () => {
     expect(doc.vocativo).toBe('');
     expect(doc.corpo).toBe('');
   });
-  it('vincula ofício 008 ao processo interno 002/2026', () => {
-    const doc = { ...modeloGravacao(8), processo: { numero: 2, ano: 2026, tema: 'evento baile de máscaras' } };
-    expect(identificacaoDocumento(doc)).toBe('OFÍCIO 008 - PROCESSO INTERNO 002/2026');
+  it('preserva número, ano e unidade também dentro de processos', () => {
+    const doc = { ...modeloGravacao(8), ano: 2026, sigla: 'CEMXXXIII/GCM/CCM', processo: { numero: 2, ano: 2026, tema: 'evento baile de máscaras' } };
+    expect(identificacaoDocumento(doc)).toBe('OFÍCIO 008/2026/CEMXXXIII/GCM/CCM');
+  });
+  it.each(['Ofício', 'Memorando', 'Despacho', 'Circular', 'Notificação', 'Ordem de Serviço'])('permite identificação livre em %s', tipo => {
+    expect(usaIdentificacaoLivre(tipo)).toBe(true);
+  });
+  it('não altera identificação de termos e contratos', () => {
+    expect(usaIdentificacaoLivre('Termo')).toBe(false);
+    expect(usaIdentificacaoLivre('Contrato')).toBe(false);
+  });
+  it('identificação vazia não restaura o destinatário antigo', () => {
+    expect(textoIdentificacao({ ...modeloGravacao(1), para: 'Antigo destinatário', identificacao: '' })).toBe('');
+    expect(textoIdentificacao(modeloGravacao(1))).toBe('');
+  });
+  it('usa nome completo em caixa alta e a função institucional do destinatário', () => {
+    expect(identificacaoDestinatario('CAP QEO PM Adriana Rosado Maia Oliveira Domingues', 'Gestora Administrativa do CEMXXXIII')).toBe('À(ao)\nCAP QEO PM ADRIANA ROSADO MAIA OLIVEIRA DOMINGUES\nGestora Administrativa do CEMXXXIII');
   });
 });

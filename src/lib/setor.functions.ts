@@ -2,7 +2,20 @@ import { createServerFn } from '@tanstack/react-start';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { z } from 'zod';
 import { signatariosUltimaVersao, type SignatarioEditor } from './document-editor';
-import { tramitacaoPermitidaEntreUnidades, type TramitacaoEscopo, type Unidade } from './unidades';
+import { tramitacaoPermitidaEntreUnidades, unidadePermite, siglaUnidade, type TramitacaoEscopo, type Unidade } from './unidades';
+
+export const unidadesDestinoDocumento = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  const { data: active, error: activeError } = await context.supabase.rpc('conta_ativa', { _uid: context.userId });
+  if (activeError || !active) throw new Error('Conta indisponível.');
+  const [{ data: panel, error: panelError }, { data: rows, error: unitsError }] = await Promise.all([
+    context.supabase.from('paineis').select('unidade_id,tramitacao_escopo').eq('user_id', context.userId).maybeSingle(),
+    context.supabase.from('unidades').select('id,nome,sigla,pai_id,ativa,pode_emitir,pode_receber').order('nome').limit(500),
+  ]);
+  if (panelError || unitsError) throw new Error('Não foi possível carregar as unidades de destino.');
+  const units = (rows ?? []) as Unidade[];
+  return units.filter(unit => unidadePermite(unit.id, units, 'receber') && tramitacaoPermitidaEntreUnidades(panel?.tramitacao_escopo === 'unidade' ? 'unidade' : 'todos', panel?.unidade_id, unit.id, units))
+    .map(unit => ({ id: unit.id, nome: unit.nome, sigla: siglaUnidade(unit.id, units) }));
+});
 
 export const signatariosDocumento = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => z.object({ id: z.string().uuid() }).parse(data))
@@ -42,7 +55,11 @@ export const destinatarios = createServerFn({ method: 'GET' }).middleware([requi
   for (const r of roles ?? []) if (!result.some(p => p.id === r.user_id) && r.role !== 'emissor') result.push({ id: r.user_id, nome: r.role === 'admin' ? 'Administrador — Asafe Felix' : r.role === 'pedagogica' ? 'Gestora Pedagógica' : 'Gestora Administrativa', unidade_id: painelPorId.get(r.user_id)?.unidade_id ?? null });
   return result
     .filter(item => item.id === context.userId || tramitacaoPermitidaEntreUnidades(escopo, minhaUnidade, item.unidade_id, unidades))
-    .map(({ id, nome }) => ({ id, nome }));
+    .map(({ id, nome, unidade_id }) => {
+      const painel = painelPorId.get(id);
+      const unidade = unidades.find(item => item.id === unidade_id);
+      return { id, nome, nomeCompleto: painel?.nome ?? nome, funcao: painel?.funcao ?? '', unidade: unidade ? { id: unidade.id, nome: unidade.nome, sigla: unidade.sigla } : null };
+    });
 });
 
 export const enviarSolicitacao = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])

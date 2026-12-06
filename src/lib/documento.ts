@@ -27,6 +27,9 @@ export type Documento = {
   cidade: string;
   data: string; // yyyy-mm-dd
   para: string;
+  unidadeDestinoId?: string;
+  identificacao?: string;
+  identificacaoFormatada?: RichNode | undefined;
   de: string;
   assunto: string;
   vocativo: string;
@@ -56,7 +59,7 @@ export function dataExtenso(iso: string) {
 }
 
 export function numeroFormatado(doc: Pick<Documento, "tipo" | "numero" | "ano" | "sigla">) {
-  return `${doc.tipo.toUpperCase()} Nº ${String(doc.numero).padStart(3, "0")}/${doc.ano} – ${doc.sigla}`;
+  return `${doc.tipo.toUpperCase()} ${String(doc.numero).padStart(3, "0")}/${doc.ano}/${doc.sigla}`;
 }
 
 export function processoFormatado(processo: { numero: number; ano: number }) {
@@ -64,8 +67,21 @@ export function processoFormatado(processo: { numero: number; ano: number }) {
 }
 
 export function identificacaoDocumento(doc: Documento) {
-  if (doc.tipo === 'Edital') return `EDITAL${doc.editalQualificador?.trim() ? ` ${doc.editalQualificador.trim().toUpperCase()}` : ''} ${String(doc.numero).padStart(3, '0')}/${doc.ano} - ${doc.sigla}`;
-  return doc.processo ? `${doc.tipo.toUpperCase()} ${String(doc.numero).padStart(3, "0")} - ${processoFormatado(doc.processo)}` : numeroFormatado(doc);
+  if (doc.tipo === 'Edital') return `EDITAL${doc.editalQualificador?.trim() ? ` ${doc.editalQualificador.trim().toUpperCase()}` : ''} ${String(doc.numero).padStart(3, '0')}/${doc.ano}/${doc.sigla}`;
+  return numeroFormatado(doc);
+}
+
+export function usaIdentificacaoLivre(tipo: string) {
+  return ['ofício', 'memorando', 'despacho', 'circular', 'notificação', 'ordem de serviço'].includes(tipo.toLocaleLowerCase('pt-BR'));
+}
+
+export function textoIdentificacao(doc: Documento) {
+  if (doc.identificacao !== undefined) return doc.identificacao;
+  return doc.para.trim() ? `À(ao)\n\n${doc.para}` : '';
+}
+
+export function identificacaoDestinatario(nome: string, funcao = '') {
+  return ['À(ao)', nome.trim().toLocaleUpperCase('pt-BR'), funcao.trim()].filter(Boolean).join('\n');
 }
 
 export function numeroValido(numero: number) {

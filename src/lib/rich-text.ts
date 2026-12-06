@@ -1,10 +1,14 @@
 export type TextMark = { type: string; attrs?: { fontSize?: string | null } };
-export type RichNode = { type: string; text?: string; marks?: TextMark[]; content?: RichNode[]; attrs?: { textAlign?: string | null; indent?: number } };
+export type RichNode = { type: string; text?: string; marks?: TextMark[]; content?: RichNode[]; attrs?: { textAlign?: string | null; indent?: number; lineSpacing?: number } };
 export type TextRun = { text: string; bold: boolean; italic: boolean; underline: boolean; fontSize?: number };
 
 export function paragraphLayout(node: RichNode) {
   const align = node.attrs?.textAlign;
-  return { align: (align === 'left' || align === 'center' || align === 'right' ? align : 'justify') as RichBlock['align'], indent: Math.min(6, Math.max(0, node.attrs?.indent ?? 0)) };
+  return { align: (align === 'left' || align === 'center' || align === 'right' ? align : 'justify') as RichBlock['align'], indent: Math.min(6, Math.max(0, node.attrs?.indent ?? 0)), lineSpacing: espacamentoTexto(node.attrs?.lineSpacing) };
+}
+export function espacamentoTexto(value: unknown) {
+  const spacing = Number(value);
+  return Number.isFinite(spacing) && spacing >= 1 && spacing <= 3 ? spacing : 1.26;
 }
 export function tamanhoTexto(value: unknown) {
   const size = Number.parseFloat(String(value ?? '12'));
@@ -90,7 +94,7 @@ export function wrapRichParagraph(runs: TextRun[], width: number, measure: (run:
   if (current.length) flushLine(false);
   return lines;
 }
-export type RichBlock = { runs: TextRun[]; align: 'left' | 'center' | 'right' | 'justify'; indent: number };
+export type RichBlock = { runs: TextRun[]; align: 'left' | 'center' | 'right' | 'justify'; indent: number; lineSpacing: number };
 /** Paragraph runs plus alignment/indent so preview and PDF honour toolbar formatting. */
 export function richBlocks(node: RichNode): RichBlock[] {
   const runs = richParagraphs(node);

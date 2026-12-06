@@ -1,5 +1,5 @@
-import { dataExtenso, identificacaoDocumento, documentoSemDestinatario, type Documento } from "@/lib/documento";
-import { richBlocks } from "@/lib/rich-text";
+import { dataExtenso, identificacaoDocumento, documentoSemDestinatario, usaIdentificacaoLivre, textoIdentificacao, type Documento } from "@/lib/documento";
+import { richBlocks, plainToRich } from "@/lib/rich-text";
 import { DocumentHeader } from './DocumentHeader';
 export function DocumentPreview({ doc }: { doc: Documento }) {
   const paras = doc.corpo.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
@@ -9,11 +9,11 @@ export function DocumentPreview({ doc }: { doc: Documento }) {
       <p className={`mt-4 text-[1.1em] font-bold ${documentoSemDestinatario(doc.tipo) ? 'text-center' : ''}`}>{identificacaoDocumento(doc)}</p>
       {doc.processo && <p className="mt-1 text-center font-bold break-words">{doc.processo.tema}</p>}
       {doc.tipo !== 'Edital' && <p className="text-right font-bold">{doc.cidade} - {dataExtenso(doc.data)}</p>}
-      {!documentoSemDestinatario(doc.tipo) && <><p className="mt-3 text-justify"><b>Para:</b> {doc.para}</p>
+      {usaIdentificacaoLivre(doc.tipo) ? textoIdentificacao(doc).trim() && <div className="mt-3">{richBlocks(doc.identificacaoFormatada ?? plainToRich(textoIdentificacao(doc))).map((b, i) => <p key={i} className="whitespace-pre-line text-left">{b.runs.map((run, j) => <span key={j} className={`${run.bold ? 'font-bold' : ''} ${run.underline ? 'underline' : ''}`}>{run.text}</span>)}</p>)}</div> : !documentoSemDestinatario(doc.tipo) && <><p className="mt-3 text-justify"><b>Para:</b> {doc.para}</p>
       <p className="text-justify"><b>De:</b> {doc.de}</p></>}
       {documentoSemDestinatario(doc.tipo) ? doc.assunto && <p className="mt-3 text-center font-bold break-words">{doc.assunto}</p> : <p className="mt-2 text-justify"><b>Assunto:</b> {doc.assunto}</p>}
       {doc.vocativo && <p className="mt-2 text-justify">{doc.vocativo}</p>}
-       {doc.corpoFormatado ? richBlocks(doc.corpoFormatado).map((b, i) => <p key={i} className="mt-2 min-h-[1em] whitespace-pre-line" style={{ textAlign: b.align, paddingLeft: `${b.indent * 1.25}cm` }}>{b.runs.map((run, j) => <span key={j} className={`${run.bold ? "font-bold" : ""} ${run.italic ? "italic" : ""} ${run.underline ? "underline" : ""}`} style={run.fontSize ? { fontSize: `${run.fontSize / 12}em` } : undefined}>{run.text}</span>)}</p>) : paras.map((p, i) => <p key={i} className="mt-2 text-justify">{p}</p>)}
+       {doc.corpoFormatado ? richBlocks(doc.corpoFormatado).map((b, i) => <p key={i} className="mt-2 min-h-[1em] whitespace-pre-line" style={{ textAlign: b.align, paddingLeft: `${b.indent * 1.25}cm`, lineHeight: b.lineSpacing }}>{b.runs.map((run, j) => <span key={j} className={`${run.bold ? "font-bold" : ""} ${run.italic ? "italic" : ""} ${run.underline ? "underline" : ""}`} style={run.fontSize ? { fontSize: `${run.fontSize / 12}em` } : undefined}>{run.text}</span>)}</p>) : paras.map((p, i) => <p key={i} className="mt-2 text-justify">{p}</p>)}
       {doc.fotos?.map((f, i) => <figure key={i} className="mt-2 text-center"><img src={f.src} alt={f.legenda || "Foto"} className="mx-auto max-h-[40%] max-w-[80%]" />{f.legenda && <figcaption className="text-[0.85em] italic">{f.legenda}</figcaption>}</figure>)}
       {doc.fecho && <p className="mt-2 text-justify">{doc.fecho}</p>}
       {doc.tipo === 'Edital' && <p className="mt-3 text-right font-bold">{doc.cidade} - {dataExtenso(doc.data)}</p>}

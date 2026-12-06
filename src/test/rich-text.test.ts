@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { fontStyle, plainToRich, richParagraphs, richToPlain, wrapRichParagraph, unirTrechos } from "@/lib/rich-text";
+import { fontStyle, plainToRich, richParagraphs, richToPlain, wrapRichParagraph, unirTrechos, richBlocks } from "@/lib/rich-text";
 
 describe("Formatação do texto principal", () => {
+  it('preserva o espaçamento escolhido por parágrafo e o padrão dos documentos antigos', () => {
+    expect(richBlocks({ type: 'doc', content: [{ type: 'paragraph', attrs: { lineSpacing: 2 } }, { type: 'paragraph' }] }).map(block => block.lineSpacing)).toEqual([2, 1.26]);
+  });
   it('preserva SILVA FELIX em um único trecho do carimbo, com espaço real', () => {
     const mark = { bold: true, italic: false, underline: false };
     expect(unirTrechos([{ ...mark, text: 'SILVA' }, { ...mark, text: ' ' }, { ...mark, text: 'FELIX' }])).toEqual([{ ...mark, text: 'SILVA FELIX' }]);

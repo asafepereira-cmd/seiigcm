@@ -1,5 +1,11 @@
 # Roadmap
 
+## Pedido 06/12 — destinatário e formatação
+- [ ] Destino opcional por permissões e identificação editável com formatação básica
+- [ ] Identificação com barras e filtro de documentos por unidade
+- [ ] Espaçamento ajustável no texto principal, prévia e PDF
+- [ ] Verificar regras e telas autenticadas; salvar alterações
+
 ## Pedido 02/12 — emissão oficial por unidade
 - [x] Automatizar número, ano, data, cidade e sigla; editor somente com tipo e unidade de origem
 - [x] Numerar de forma atômica por unidade, tipo e ano, preservando documentos antigos

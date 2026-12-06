@@ -14,7 +14,7 @@ import { corrigirNome } from '@/lib/document-identity';
 import { RichTextEditor } from "@/components/RichTextEditor";
 import { UnitTemplates } from '@/components/UnitTemplates';
 import { tipoLivre } from '@/lib/document-models';
-import { documentoSemDestinatario } from '@/lib/documento';
+import { documentoSemDestinatario, usaIdentificacaoLivre, textoIdentificacao, identificacaoDestinatario } from '@/lib/documento';
 import { prepararFoto } from "@/lib/document-photo";
 import { richParagraphs } from "@/lib/rich-text";
 import { Button } from "@/components/ui/button";
@@ -22,7 +22,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useServerFn } from "@tanstack/react-start";
-import { destinatarios, signatariosDocumento } from "@/lib/setor.functions";
+import { destinatarios, signatariosDocumento, unidadesDestinoDocumento } from "@/lib/setor.functions";
 import { notificarSignatariosDocumento } from "@/lib/email-notificacao.functions";
 import { precisaSalvar, type SignatarioEditor } from '@/lib/document-editor';
 import { podeExportar } from "@/lib/sector";
@@ -75,11 +75,13 @@ function Editor() {
   const [uploading, setUploading] = useState(false);
   const [generating, setGenerating] = useState(false);
   const listRecipients = useServerFn(destinatarios);
+  const listDestinationUnits = useServerFn(unidadesDestinoDocumento);
+  const [unidadesDestino, setUnidadesDestino] = useState<Awaited<ReturnType<typeof unidadesDestinoDocumento>>>([]);
   const loadUnits = useServerFn(listarUnidadesEmissao);
   const loadSigners = useServerFn(signatariosDocumento);
   const [panelType,setPanelType] = useState('individual');
   const [documentStatus,setDocumentStatus] = useState('desenvolvendo');
-  const [recipients,setRecipients] = useState<{id:string;nome:string}[]>([]);
+  const [recipients,setRecipients] = useState<Awaited<ReturnType<typeof destinatarios>>>([]);
   const [recipientSearch,setRecipientSearch] = useState('');
   const [recipientId,setRecipientId] = useState('');
   const [selectedRecipients,setSelectedRecipients] = useState<SignatarioEditor[]>([]);
@@ -109,6 +111,7 @@ function Editor() {
   },[ready,activeProcess,docId,savedSnapshot]);
   useEffect(()=>{if(!ready)return;supabase.from('paineis').select('tipo_painel').eq('user_id',session?.user.id??'').maybeSingle().then(({data})=>setPanelType(data?.tipo_painel??'individual'));},[ready,session?.user.id]);
   useEffect(()=>{if(ready)listRecipients().then(setRecipients).catch(()=>toast.error('Não foi possível listar destinatários.'));},[ready]);
+  useEffect(()=>{if(ready)listDestinationUnits().then(setUnidadesDestino).catch(()=>toast.error('Não foi possível listar unidades de destino.'));},[ready]);
   useEffect(() => {
     if (!ready) return;
     let cancelled = false;
@@ -302,6 +305,10 @@ function Editor() {
   }
 
   const unidadeAtual = unidades.find(item => item.id === unidadeId);
+  function selecionarDestino(value: string) {
+    const unidade = unidadesDestino.find(item => item.id === value);
+    setDoc(current => current ? { ...current, unidadeDestinoId: value, identificacao: unidade ? identificacaoDestinatario(unidade.nome) : '', identificacaoFormatada: undefined, para: '', de: '' } : current);
+  }
   return (
     <div className="min-h-screen">
       <AppHeader />
@@ -344,12 +351,26 @@ function Editor() {
                   {unidades.map(unidade => <option key={unidade.id} value={unidade.id}>{unidade.siglaCompleta} — {unidade.nome}</option>)}
                 </select>
               </F>
+              {usaIdentificacaoLivre(doc.tipo) && <F label="Unidade de destino (opcional)" className="sm:col-span-2">
+                <select aria-label="Unidade de destino" className="h-9 w-full rounded-md border border-input bg-card px-2 text-sm" value={doc.unidadeDestinoId ?? ''} onChange={e => selecionarDestino(e.target.value)}>
+                  <option value="">Sem unidade de destino</option>
+                  {doc.unidadeDestinoId && !unidadesDestino.some(item => item.id === doc.unidadeDestinoId) && <option value={doc.unidadeDestinoId} disabled>Destino salvo — indisponível para nova seleção</option>}
+                  {unidadesDestino.map(unidade => <option key={unidade.id} value={unidade.id}>{unidade.sigla} — {unidade.nome}</option>)}
+                </select>
+              </F>}
               {doc.tipo === 'Edital' && <F label="Classificação do edital" className="sm:col-span-2"><Input aria-label="Classificação do edital" placeholder="Interno, público…" maxLength={200} value={doc.editalQualificador ?? ''} onChange={e=>set('editalQualificador',e.target.value)}/></F>}
             </div>
-            <p className="text-xs text-muted-foreground">Número, ano, data, cidade e sigla são definidos automaticamente no salvamento.</p>
+            {usaIdentificacaoLivre(doc.tipo) && <>
+              {doc.unidadeDestinoId && <F label="Colaborador destinatário (opcional)"><select aria-label="Colaborador destinatário" className="h-9 w-full rounded-md border border-input bg-card px-2 text-sm" defaultValue="" key={doc.unidadeDestinoId} onChange={e => {
+                const recipient = recipients.find(item => item.id === e.target.value && item.unidade?.id === doc.unidadeDestinoId);
+                const unidade = unidadesDestino.find(item => item.id === doc.unidadeDestinoId);
+                setDoc(current => current ? { ...current, identificacao: recipient ? identificacaoDestinatario(recipient.nomeCompleto, recipient.funcao) : unidade ? identificacaoDestinatario(unidade.nome) : '', identificacaoFormatada: undefined } : current);
+              }}><option value="">Dirigir à unidade</option>{recipients.filter(item => item.unidade?.id === doc.unidadeDestinoId).map(item => <option key={item.id} value={item.id}>{item.nomeCompleto}{item.funcao ? ` — ${item.funcao}` : ''}</option>)}</select></F>}
+              <F label="Identificação do destinatário"><RichTextEditor basic text={textoIdentificacao(doc)} content={doc.identificacaoFormatada} onChange={(identificacao, identificacaoFormatada) => setDoc(current => current ? { ...current, identificacao, identificacaoFormatada } : current)} /></F>
+            </>}
           </Group>
 
-          {!documentoSemDestinatario(doc.tipo) && <Group title="Destinatário">
+          {!documentoSemDestinatario(doc.tipo) && !usaIdentificacaoLivre(doc.tipo) && <Group title="Destinatário">
             <F label="Para"><Input value={doc.para} onChange={(e) => set("para", e.target.value)} /></F>
             <F label="De"><Input value={doc.de} onChange={(e) => set("de", e.target.value)} /></F>
           </Group>}
