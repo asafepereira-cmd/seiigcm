@@ -3,6 +3,7 @@ import type { RichNode } from "./rich-text";
 export type Participante = { nome: string; funcao: string };
 
 export type Despacho = "pedagogica" | "administrativa" | "ambas";
+export type AlinhamentoIdentificacao = "left" | "center" | "right";
 
 export const GESTORAS = {
   pedagogica: { nome: "NUBIA PAULO DA COSTA ANDRADE", cargo: "Gestora Pedagógica do CEM XXIII" },
@@ -24,6 +25,7 @@ export type Documento = {
   numero: number;
   ano: number;
   sigla: string;
+  identificacaoAlinhamento?: AlinhamentoIdentificacao;
   cidade: string;
   data: string; // yyyy-mm-dd
   para: string;
@@ -71,8 +73,12 @@ export function identificacaoDocumento(doc: Documento) {
   return numeroFormatado(doc);
 }
 
+export function alinhamentoIdentificacao(doc: Pick<Documento, 'tipo' | 'identificacaoAlinhamento'>): AlinhamentoIdentificacao {
+  return doc.identificacaoAlinhamento ?? (documentoSemDestinatario(doc.tipo) ? 'center' : 'left');
+}
+
 export function usaIdentificacaoLivre(tipo: string) {
-  return ['ofício', 'memorando', 'despacho', 'circular', 'notificação', 'ordem de serviço'].includes(tipo.toLocaleLowerCase('pt-BR'));
+  return ['ofício', 'memorando', 'despacho', 'circular', 'notificação', 'ordem de serviço', 'requerimento', 'declaração', 'certidão', 'relatório', 'ata'].includes(tipo.toLocaleLowerCase('pt-BR'));
 }
 
 export function textoIdentificacao(doc: Documento) {
@@ -100,7 +106,7 @@ export function modeloGravacao(numero: number, titular?: {nome: string; funcao: 
     tipo: "Ofício",
     numero,
     ano: new Date().getFullYear(),
-    sigla: "CEMXXXIII/CCM",
+    sigla: "CEMXXXIII/GCM/CCM",
     cidade: "Boa Vista",
     data: hojeISO(),
     para: "",

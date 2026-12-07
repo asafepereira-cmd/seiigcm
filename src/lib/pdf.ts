@@ -1,5 +1,5 @@
 import type { Documento } from "./documento";
-import { dataExtenso, identificacaoDocumento, documentoSemDestinatario, usaIdentificacaoLivre, textoIdentificacao } from "./documento";
+import { dataExtenso, identificacaoDocumento, alinhamentoIdentificacao, documentoSemDestinatario, usaIdentificacaoLivre, textoIdentificacao } from "./documento";
 import { dataHora, type ExtrasPDF } from "./assinaturas-eletronicas";
 import { fontStyle, richBlocks, plainToRich, wrapRichParagraph, unirTrechos, type TextRun, type RichNode } from "./rich-text";
 import signatureSeal from '@/assets/seii-signature-seal.png.asset.json';
@@ -60,7 +60,8 @@ export async function gerarPDF(doc: Documento, salvar = true, extras: ExtrasPDF 
   pdf.setFont("times", "bold");
   pdf.setFontSize(13);
   const identification = pdf.splitTextToSize(identificacaoDocumento(doc), TW) as string[];
-  pdf.text(identification, documentoSemDestinatario(doc.tipo) ? W / 2 : ML, y, { align: documentoSemDestinatario(doc.tipo) ? 'center' : 'left' });
+  const identificationAlign = alinhamentoIdentificacao(doc);
+  pdf.text(identification, identificationAlign === 'center' ? W / 2 : identificationAlign === 'right' ? W - MR : ML, y, { align: identificationAlign });
   y += identification.length * 6;
   if (doc.processo) {
     pdf.setFontSize(12);
@@ -150,13 +151,15 @@ export async function gerarPDF(doc: Documento, salvar = true, extras: ExtrasPDF 
     labelLine("De:", doc.de, true);
     y += LH * 0.7;
   }
-  if (documentoSemDestinatario(doc.tipo)) {
-    pdf.setFont('times', 'bold');
-    const tema = pdf.splitTextToSize(doc.assunto, TW) as string[];
-    for (const line of tema) { ensure(LH); pdf.text(line, W / 2, y, { align: 'center' }); y += LH; }
-    pdf.setFont('times', 'normal');
-  } else labelLine("Assunto:", doc.assunto, true);
-  y += LH * 0.7;
+  if (doc.assunto.trim()) {
+    if (documentoSemDestinatario(doc.tipo)) {
+      pdf.setFont('times', 'bold');
+      const tema = pdf.splitTextToSize(doc.assunto, TW) as string[];
+      for (const line of tema) { ensure(LH); pdf.text(line, W / 2, y, { align: 'center' }); y += LH; }
+      pdf.setFont('times', 'normal');
+    } else labelLine("Assunto:", doc.assunto, true);
+    y += LH * 0.7;
+  }
 
   const paragraph = (text: string) => {
     pdf.setFont("times", "normal");

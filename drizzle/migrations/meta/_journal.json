@@ -267,6 +267,13 @@
       "when": 1796181973334,
       "tag": "0037_automacao_documentos_por_unidade",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1796618878224,
+      "tag": "0038_corrigir_sigla_hierarquica_ccm",
+      "breakpoints": true
     }
   ]
 }

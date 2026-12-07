@@ -13,6 +13,7 @@ describe('numeração e documentos internos', () => {
     const doc = modeloGravacao(8);
     expect(doc.para).toBe('');
     expect(doc.assunto).toBe('');
+    expect(doc.sigla).toBe('CEMXXXIII/GCM/CCM');
     expect(doc.vocativo).toBe('');
     expect(doc.corpo).toBe('');
   });
@@ -20,7 +21,7 @@ describe('numeração e documentos internos', () => {
     const doc = { ...modeloGravacao(8), ano: 2026, sigla: 'CEMXXXIII/GCM/CCM', processo: { numero: 2, ano: 2026, tema: 'evento baile de máscaras' } };
     expect(identificacaoDocumento(doc)).toBe('OFÍCIO 008/2026/CEMXXXIII/GCM/CCM');
   });
-  it.each(['Ofício', 'Memorando', 'Despacho', 'Circular', 'Notificação', 'Ordem de Serviço'])('permite identificação livre em %s', tipo => {
+  it.each(['Ofício', 'Memorando', 'Despacho', 'Circular', 'Notificação', 'Ordem de Serviço', 'Requerimento', 'Declaração', 'Certidão', 'Relatório', 'Ata'])('permite identificação livre em %s', tipo => {
     expect(usaIdentificacaoLivre(tipo)).toBe(true);
   });
   it('não altera identificação de termos e contratos', () => {

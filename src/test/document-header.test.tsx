@@ -9,7 +9,7 @@ const doc: Documento = {
   tipo: 'Ofício',
   numero: 1,
   ano: 2026,
-  sigla: 'CEMXXXIII/CCM',
+  sigla: 'CEMXXXIII/GCM/CCM',
   cidade: 'Boa Vista',
   data: '2026-11-20',
   para: 'Destinatário',
@@ -48,6 +48,17 @@ describe('cabeçalho padrão nas prévias', () => {
     const { container } = render(<DocumentPreview doc={doc} />);
     const italico = container.querySelector('.document-header-text .italic');
     expect(italico?.textContent).toBe(`“${LEMA_ESTADUAL}”`);
+  });
+
+  it('remove o rótulo de assunto quando o campo está vazio', () => {
+    const { queryByText, getByText } = render(<DocumentPreview doc={{ ...doc, assunto: '' }} />);
+    expect(queryByText(/Assunto:/)).toBeNull();
+    expect(getByText('Corpo de teste.')).toBeTruthy();
+  });
+
+  it('aplica o alinhamento escolhido à identificação do documento', () => {
+    const { getByText } = render(<DocumentPreview doc={{ ...doc, identificacaoAlinhamento: 'right' }} />);
+    expect(getByText('OFÍCIO 001/2026/CEMXXXIII/GCM/CCM').style.textAlign).toBe('right');
   });
 
   it('repete o lema na folha de despacho', () => {

@@ -1,7 +1,7 @@
 import { CATALOGO_TIPOS, TIPOS_DOCUMENTO, modeloTipo } from '@/lib/tipos-documento';
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { Download, Save, Sparkles, FilePlus2, X, Plus, PenLine, Send } from "lucide-react";
+import { Download, Save, Sparkles, FilePlus2, X, Plus, PenLine, Send, AlignLeft, AlignCenter, AlignRight } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useRequireSession } from "@/hooks/use-session";
@@ -14,7 +14,7 @@ import { corrigirNome } from '@/lib/document-identity';
 import { RichTextEditor } from "@/components/RichTextEditor";
 import { UnitTemplates } from '@/components/UnitTemplates';
 import { tipoLivre } from '@/lib/document-models';
-import { documentoSemDestinatario, usaIdentificacaoLivre, textoIdentificacao, identificacaoDestinatario } from '@/lib/documento';
+import { documentoSemDestinatario, usaIdentificacaoLivre, textoIdentificacao, identificacaoDestinatario, alinhamentoIdentificacao } from '@/lib/documento';
 import { prepararFoto } from "@/lib/document-photo";
 import { richParagraphs } from "@/lib/rich-text";
 import { Button } from "@/components/ui/button";
@@ -360,6 +360,11 @@ function Editor() {
               </F>}
               {doc.tipo === 'Edital' && <F label="Classificação do edital" className="sm:col-span-2"><Input aria-label="Classificação do edital" placeholder="Interno, público…" maxLength={200} value={doc.editalQualificador ?? ''} onChange={e=>set('editalQualificador',e.target.value)}/></F>}
             </div>
+            <F label="Alinhamento da identificação">
+              <div className="flex gap-1" role="group" aria-label="Alinhamento da identificação">
+                {([{ value: 'left', label: 'Alinhar identificação à esquerda', icon: AlignLeft }, { value: 'center', label: 'Centralizar identificação', icon: AlignCenter }, { value: 'right', label: 'Alinhar identificação à direita', icon: AlignRight }] as const).map(opcao => <Button key={opcao.value} type="button" size="icon" variant={alinhamentoIdentificacao(doc) === opcao.value ? 'default' : 'outline'} aria-label={opcao.label} title={opcao.label} aria-pressed={alinhamentoIdentificacao(doc) === opcao.value} onClick={() => set('identificacaoAlinhamento', opcao.value)}><opcao.icon className="size-4" /></Button>)}
+              </div>
+            </F>
             {usaIdentificacaoLivre(doc.tipo) && <>
               {doc.unidadeDestinoId && <F label="Colaborador destinatário (opcional)"><select aria-label="Colaborador destinatário" className="h-9 w-full rounded-md border border-input bg-card px-2 text-sm" defaultValue="" key={doc.unidadeDestinoId} onChange={e => {
                 const recipient = recipients.find(item => item.id === e.target.value && item.unidade?.id === doc.unidadeDestinoId);
@@ -377,7 +382,7 @@ function Editor() {
 
           <Group title="Conteúdo">
             <UnitTemplates doc={full} onApply={model => { setDoc(model); setListaTexto(listaParaTexto(model.lista)); }} />
-            <F label={doc.tipo === 'Edital' ? 'Tema do edital' : tipoLivre(doc.tipo) ? 'Título (opcional)' : 'Assunto'}><Textarea aria-label={doc.tipo === 'Edital' ? 'Tema do edital' : tipoLivre(doc.tipo) ? 'Título (opcional)' : 'Assunto'} rows={2} value={doc.assunto} onChange={(e) => set("assunto", e.target.value)} /></F>
+            <F label={doc.tipo === 'Edital' ? 'Tema do edital' : tipoLivre(doc.tipo) ? 'Título (opcional)' : 'Assunto (opcional)'}><Textarea aria-label={doc.tipo === 'Edital' ? 'Tema do edital' : tipoLivre(doc.tipo) ? 'Título (opcional)' : 'Assunto (opcional)'} rows={2} value={doc.assunto} onChange={(e) => set("assunto", e.target.value)} /></F>
             {!tipoLivre(doc.tipo) && <F label="Vocativo"><Input value={doc.vocativo} onChange={(e) => set("vocativo", e.target.value)} /></F>}
             <F label="Texto (separe parágrafos com uma linha em branco)">
                 <RichTextEditor text={doc.corpo} content={doc.corpoFormatado} onChange={(corpo, corpoFormatado) => setDoc((current) => current ? { ...current, corpo, corpoFormatado } : current)} />

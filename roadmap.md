@@ -1,5 +1,12 @@
 # Roadmap
 
+## Pedido 07/12 — identificação e assunto opcional
+- [ ] Estender destino e identificação editável a Requerimento, Declaração, Certidão, Relatório e Ata
+- [ ] Tornar o assunto opcional e remover seu rótulo/espaço quando vazio na prévia e no PDF
+- [ ] Adicionar alinhamento à esquerda, centro e direita na identificação do documento
+- [ ] Corrigir CEMXXXIII/CCM para CEMXXXIII/GCM/CCM, inclusive em registros existentes
+- [ ] Verificar regras, editor autenticado e exportação; limpar dados temporários de teste
+
 ## Pedido 06/12 — destinatário e formatação
 - [ ] Destino opcional por permissões e identificação editável com formatação básica
 - [ ] Identificação com barras e filtro de documentos por unidade
