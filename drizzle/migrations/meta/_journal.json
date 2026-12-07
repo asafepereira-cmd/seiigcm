@@ -274,6 +274,13 @@
       "when": 1796618878224,
       "tag": "0038_corrigir_sigla_hierarquica_ccm",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1796620116467,
+      "tag": "0039_historico_encerramento_institucional",
+      "breakpoints": true
     }
   ]
 }

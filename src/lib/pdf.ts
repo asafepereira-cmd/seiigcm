@@ -1,5 +1,5 @@
 import type { Documento } from "./documento";
-import { dataExtenso, identificacaoDocumento, alinhamentoIdentificacao, documentoSemDestinatario, usaIdentificacaoLivre, textoIdentificacao } from "./documento";
+import { formatoDataDocumento, identificacaoDocumento, alinhamentoIdentificacao, documentoSemDestinatario, usaIdentificacaoLivre, textoIdentificacao } from "./documento";
 import { dataHora, type ExtrasPDF } from "./assinaturas-eletronicas";
 import { fontStyle, richBlocks, plainToRich, wrapRichParagraph, unirTrechos, type TextRun, type RichNode } from "./rich-text";
 import signatureSeal from '@/assets/seii-signature-seal.png.asset.json';
@@ -70,8 +70,17 @@ export async function gerarPDF(doc: Documento, salvar = true, extras: ExtrasPDF 
     y += tema.length * 6;
   }
   pdf.setFontSize(12);
-  if (doc.tipo !== 'Edital') pdf.text(`${doc.cidade} - ${dataExtenso(doc.data)}`, W - MR, y, { align: "right" });
-  y += 13;
+  y += 6;
+  const dataDocumento = formatoDataDocumento(doc);
+  const imprimirData = () => {
+    ensure(LH * 2);
+    pdf.setFont("times", dataDocumento.negrito ? "bold" : "normal");
+    pdf.setFontSize(12);
+    const linhas = pdf.splitTextToSize(dataDocumento.texto, TW) as string[];
+    for (const linha of linhas) { ensure(LH); pdf.text(linha, dataDocumento.alinhamento === "center" ? W / 2 : dataDocumento.alinhamento === "right" ? W - MR : ML, y, { align: dataDocumento.alinhamento }); y += LH; }
+    y += LH * 0.7;
+    pdf.setFont("times", "normal");
+  };
 
   const justifiedLine = (line: string, x: number, width: number) => {
     const words = line.trim().split(/\s+/);
@@ -125,7 +134,9 @@ export async function gerarPDF(doc: Documento, salvar = true, extras: ExtrasPDF 
         const spaces = line.runs.filter(run => run.text === ' ').length;
         const extra = !identification && block.align === 'justify' && line.justify && spaces ? Math.max(0, (width - naturalWidth) / spaces) : 0;
         let x = !identification && block.align === 'center' ? left + (width - naturalWidth) / 2 : !identification && block.align === 'right' ? left + width - naturalWidth : left;
-        for (const run of line.runs) {
+        // Natural lines must keep literal spaces in a single text operation.
+        // Separate space-only operations can disappear in PDF viewers/extractors.
+        for (const run of extra ? line.runs : unirTrechos(line.runs)) {
           pdf.setFont('times', fontStyle(run)); pdf.setFontSize(run.fontSize ?? 12);
           const runWidth = pdf.getTextWidth(run.text) + (run.text === ' ' ? extra : 0);
           pdf.text(run.text, x, y);
@@ -151,6 +162,7 @@ export async function gerarPDF(doc: Documento, salvar = true, extras: ExtrasPDF 
     labelLine("De:", doc.de, true);
     y += LH * 0.7;
   }
+  if (dataDocumento.separada && dataDocumento.posicao === "acimaAssunto") imprimirData();
   if (doc.assunto.trim()) {
     if (documentoSemDestinatario(doc.tipo)) {
       pdf.setFont('times', 'bold');
@@ -214,12 +226,7 @@ export async function gerarPDF(doc: Documento, salvar = true, extras: ExtrasPDF 
 
   if (doc.fecho.trim()) paragraph(doc.fecho.trim());
 
-  if (doc.tipo === 'Edital') {
-    ensure(LH * 2);
-    pdf.setFont('times', 'bold');
-    pdf.text(`${doc.cidade} - ${dataExtenso(doc.data)}`, W - MR, y, { align: 'right' });
-    y += LH * 2;
-  }
+  if (dataDocumento.separada && dataDocumento.posicao === "final") imprimirData();
 
   if (doc.anexos?.length) {
     ensure(LH * 2); pdf.setFont('times', 'bold'); pdf.setFontSize(12); pdf.text('Anexos', ML, y); y += LH;

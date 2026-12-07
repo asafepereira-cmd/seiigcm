@@ -1,5 +1,13 @@
 # Roadmap
 
+## Pedido atual — formatação e histórico
+- [ ] Portaria sem destinatário e data integrada à identificação
+- [ ] Posição, negrito e alinhamento da data na prévia e PDF
+- [ ] Histórico protegido de unidades, vínculos, contas e painéis; encerramento com motivo
+- [ ] Reproduzir e corrigir nomes comprimidos no Ofício 001 CGE
+- [ ] Investigar upload (aguarda descrição do erro do usuário)
+- [ ] Conferir regras, exportação e telas; salvar alterações
+
 ## Pedido 07/12 — identificação e assunto opcional
 - [ ] Estender destino e identificação editável a Requerimento, Declaração, Certidão, Relatório e Ata
 - [ ] Tornar o assunto opcional e remover seu rótulo/espaço quando vazio na prévia e no PDF

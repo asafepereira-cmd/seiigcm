@@ -26,6 +26,9 @@ export type Documento = {
   ano: number;
   sigla: string;
   identificacaoAlinhamento?: AlinhamentoIdentificacao;
+  dataPosicao?: "acimaAssunto" | "final";
+  dataNegrito?: boolean;
+  dataAlinhamento?: AlinhamentoIdentificacao;
   cidade: string;
   data: string; // yyyy-mm-dd
   para: string;
@@ -69,6 +72,7 @@ export function processoFormatado(processo: { numero: number; ano: number }) {
 }
 
 export function identificacaoDocumento(doc: Documento) {
+  if (doc.tipo === 'Portaria') return `PORTARIA N° ${doc.numero}/${doc.sigla}, DE ${doc.data.split('-')[2]} DE ${MESES[Number(doc.data.split('-')[1]) - 1]?.toLocaleUpperCase('pt-BR')} DE ${doc.ano}.`;
   if (doc.tipo === 'Edital') return `EDITAL${doc.editalQualificador?.trim() ? ` ${doc.editalQualificador.trim().toUpperCase()}` : ''} ${String(doc.numero).padStart(3, '0')}/${doc.ano}/${doc.sigla}`;
   return numeroFormatado(doc);
 }
@@ -94,7 +98,7 @@ export function numeroValido(numero: number) {
   return Number.isSafeInteger(numero) && numero > 0;
 }
 
-export function documentoSemDestinatario(tipo: string) { return ['edital','termo','contrato'].includes(tipo.toLocaleLowerCase('pt-BR')); }
+export function documentoSemDestinatario(tipo: string) { return ['edital','termo','contrato','portaria'].includes(tipo.toLocaleLowerCase('pt-BR')); }
 
 export function hojeISO() {
   const d = new Date();
@@ -126,4 +130,8 @@ export function siglaSetor(setor: string) {
   const ignorar = new Set(["de","da","do","das","dos","e","cem","xxxiii","cemxxxiii"]);
   const iniciais = setor.split(/\s+/).filter(w => w && !ignorar.has(w.toLowerCase())).map(w => w.charAt(0).toUpperCase()).join(".");
   return `CEMXXXIII/${iniciais || "SETOR"}`;
+}
+
+export function formatoDataDocumento(doc: Documento) {
+  return { posicao: doc.dataPosicao ?? (doc.tipo === "Edital" ? "final" : "acimaAssunto"), negrito: doc.dataNegrito ?? true, alinhamento: doc.dataAlinhamento ?? "right", texto: `${doc.cidade} - ${dataExtenso(doc.data)}`, separada: doc.tipo !== "Portaria" };
 }

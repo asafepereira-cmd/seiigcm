@@ -445,6 +445,43 @@ export type Database = {
         }
         Relationships: []
       }
+      historico_institucional: {
+        Row: {
+          autor_id: string | null
+          detalhes: NonNullable<Json>
+          entidade: string
+          entidade_id: string
+          evento: string
+          id: string
+          nome: string
+          ocorrido_em: string
+          unidade_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          autor_id?: string | null
+          detalhes?: NonNullable<Json>
+          entidade: string
+          entidade_id: string
+          evento: string
+          id?: string
+          nome: string
+          ocorrido_em?: string
+          unidade_id?: string | null
+        }
+        Update: {
+          autor_id?: string | null
+          detalhes?: NonNullable<Json>
+          entidade?: string
+          entidade_id?: string
+          evento?: string
+          id?: string
+          nome?: string
+          ocorrido_em?: string
+          unidade_id?: string | null
+        }
+        Relationships: []
+      }
       integrante_anexos: {
         Row: {
           caminho: string
@@ -679,7 +716,9 @@ export type Database = {
           admin_unidade: boolean
           ativo: boolean
           created_at: string
+          encerrado_em: string | null
           funcao: string
+          motivo_encerramento: string | null
           nome: string
           pode_assinar: boolean
           pode_comentar: boolean
@@ -697,7 +736,9 @@ export type Database = {
           admin_unidade?: boolean
           ativo?: boolean
           created_at?: string
+          encerrado_em?: string | null
           funcao: string
+          motivo_encerramento?: string | null
           nome: string
           pode_assinar?: boolean
           pode_comentar?: boolean
@@ -714,7 +755,9 @@ export type Database = {
           admin_unidade?: boolean
           ativo?: boolean
           created_at?: string
+          encerrado_em?: string | null
           funcao?: string
+          motivo_encerramento?: string | null
           nome?: string
           pode_assinar?: boolean
           pode_comentar?: boolean
@@ -981,7 +1024,9 @@ export type Database = {
         Row: {
           ativa: boolean
           created_at: string
+          encerrado_em: string | null
           id: string
+          motivo_encerramento: string | null
           nome: string
           pai_id: string | null
           pode_emitir: boolean
@@ -992,7 +1037,9 @@ export type Database = {
         Insert: {
           ativa?: boolean
           created_at?: string
+          encerrado_em?: string | null
           id?: string
+          motivo_encerramento?: string | null
           nome: string
           pai_id?: string | null
           pode_emitir?: boolean
@@ -1002,7 +1049,9 @@ export type Database = {
         Update: {
           ativa?: boolean
           created_at?: string
+          encerrado_em?: string | null
           id?: string
+          motivo_encerramento?: string | null
           nome?: string
           pai_id?: string | null
           pode_emitir?: boolean
@@ -1141,6 +1190,10 @@ export type Database = {
         Returns: undefined
       }
       encerrar_arquivar_processo: { Args: { _id: string }; Returns: undefined }
+      encerrar_cadastro: {
+        Args: { _id: string; _motivo: string; _tipo: string }
+        Returns: undefined
+      }
       enviar_documento: {
         Args: {
           _extras: Json

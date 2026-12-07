@@ -14,7 +14,7 @@ import { corrigirNome } from '@/lib/document-identity';
 import { RichTextEditor } from "@/components/RichTextEditor";
 import { UnitTemplates } from '@/components/UnitTemplates';
 import { tipoLivre } from '@/lib/document-models';
-import { documentoSemDestinatario, usaIdentificacaoLivre, textoIdentificacao, identificacaoDestinatario, alinhamentoIdentificacao } from '@/lib/documento';
+import { documentoSemDestinatario, usaIdentificacaoLivre, textoIdentificacao, identificacaoDestinatario, alinhamentoIdentificacao, formatoDataDocumento } from '@/lib/documento';
 import { prepararFoto } from "@/lib/document-photo";
 import { richParagraphs } from "@/lib/rich-text";
 import { Button } from "@/components/ui/button";
@@ -365,6 +365,13 @@ function Editor() {
                 {([{ value: 'left', label: 'Alinhar identificação à esquerda', icon: AlignLeft }, { value: 'center', label: 'Centralizar identificação', icon: AlignCenter }, { value: 'right', label: 'Alinhar identificação à direita', icon: AlignRight }] as const).map(opcao => <Button key={opcao.value} type="button" size="icon" variant={alinhamentoIdentificacao(doc) === opcao.value ? 'default' : 'outline'} aria-label={opcao.label} title={opcao.label} aria-pressed={alinhamentoIdentificacao(doc) === opcao.value} onClick={() => set('identificacaoAlinhamento', opcao.value)}><opcao.icon className="size-4" /></Button>)}
               </div>
             </F>
+            {doc.tipo !== 'Portaria' && <F label="Formatação da data">
+              <div className="grid gap-2 sm:grid-cols-2">
+                <select aria-label="Posição da data" className="h-9 rounded-md border bg-card px-2 text-sm" value={formatoDataDocumento(doc).posicao} onChange={e => set('dataPosicao', e.target.value === 'final' ? 'final' : 'acimaAssunto')}><option value="acimaAssunto">Acima do assunto</option><option value="final">Abaixo do texto final</option></select>
+                <select aria-label="Alinhamento da data" className="h-9 rounded-md border bg-card px-2 text-sm" value={formatoDataDocumento(doc).alinhamento} onChange={e => set('dataAlinhamento', e.target.value as 'left' | 'center' | 'right')}><option value="left">Esquerda</option><option value="center">Centro</option><option value="right">Direita</option></select>
+              </div>
+              <label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={formatoDataDocumento(doc).negrito} onChange={e => set('dataNegrito', e.target.checked)} />Data em negrito</label>
+            </F>}
             {usaIdentificacaoLivre(doc.tipo) && <>
               {doc.unidadeDestinoId && <F label="Colaborador destinatário (opcional)"><select aria-label="Colaborador destinatário" className="h-9 w-full rounded-md border border-input bg-card px-2 text-sm" defaultValue="" key={doc.unidadeDestinoId} onChange={e => {
                 const recipient = recipients.find(item => item.id === e.target.value && item.unidade?.id === doc.unidadeDestinoId);
