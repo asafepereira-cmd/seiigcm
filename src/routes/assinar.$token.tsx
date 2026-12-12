@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { Textarea } from "@/components/ui/textarea";
 import { getSignRequest, signDocument } from "@/lib/assinatura.functions";
 import { GESTORAS, numeroFormatado } from "@/lib/documento";
-import { dataHora } from "@/lib/assinaturas-eletronicas";
+import { dataHora, carregarAtribuicoes } from "@/lib/assinaturas-eletronicas";
 import { supabase } from '@/integrations/supabase/client';
 import { DocumentPreview } from '@/components/DocumentPreview';
 import { decisaoLabel } from '@/lib/workflow';

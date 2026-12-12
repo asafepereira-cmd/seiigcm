@@ -26,7 +26,7 @@ export function plainToRich(text: string): RichNode {
 }
 
 export function richParagraphs(node: RichNode): TextRun[][] {
-  return (node.content ?? []).map((paragraph) => (paragraph.content ?? []).flatMap((item) => {
+  return (node.content ?? []).map((paragraph) => (paragraph.content ?? []).flatMap((item): TextRun[] => {
     if (item.type === "hardBreak") return [{ text: "\n", bold: false, italic: false, underline: false }];
     if (item.type === "lineIndent") return [{ text: "", bold: false, italic: false, underline: false, indent: Math.min(6, Math.max(1, Number(item.attrs?.level ?? 1))) }];
     if (item.type !== "text" || !item.text) return [];
