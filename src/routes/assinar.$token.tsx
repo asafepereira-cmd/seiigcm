@@ -67,7 +67,7 @@ function Assinar() {
           const g = req.nome ? {nome:req.nome,cargo:req.cargo ?? ""} : GESTORAS[req.gestora as keyof typeof GESTORAS] ?? {nome:"Signatário",cargo:""};
           return (
             <div className="space-y-4">
-              {req.completo && <Button disabled={busy} onClick={async()=>{setBusy(true);try{await gerarPDF(req.doc,true,{...req.extras,verificarUrl:`${window.location.origin}/verificar/${req.documentoId}`});}catch{toast.error("Não foi possível baixar o PDF.");}finally{setBusy(false);}}}>Baixar PDF assinado</Button>}
+              {req.completo && <Button disabled={busy} onClick={async()=>{setBusy(true);try{await gerarPDF(req.doc,true,{...req.extras,atribuicoes:await carregarAtribuicoes(req.documentoId),verificarUrl:`${window.location.origin}/verificar/${req.documentoId}`});}catch{toast.error("Não foi possível baixar o PDF.");}finally{setBusy(false);}}}>Baixar PDF assinado</Button>}
               {!req.completo&&canNotify&&<Button variant="outline" disabled={busy||subscribed} onClick={async()=>{setBusy(true);const {error}=await supabase.from('documento_avisos').insert({documento_id:req.documentoId});setBusy(false);if(error)toast.error('Não foi possível registrar o aviso.');else{setSubscribed(true);toast.success('Você receberá o aviso no SEII.');}}}>{subscribed?'Aviso no SEII ativado':'Notificar no meu SEII quando todos assinarem'}</Button>}
               <div>
                 <p className="text-sm text-muted-foreground">Assinatura eletrônica · S.E.I.GCM-CEMXXXIII</p>

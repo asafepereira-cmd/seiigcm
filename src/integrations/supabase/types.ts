@@ -715,6 +715,7 @@ export type Database = {
         Row: {
           admin_unidade: boolean
           ativo: boolean
+          atribuicao_assinatura: string
           created_at: string
           encerrado_em: string | null
           funcao: string
@@ -735,6 +736,7 @@ export type Database = {
         Insert: {
           admin_unidade?: boolean
           ativo?: boolean
+          atribuicao_assinatura?: string
           created_at?: string
           encerrado_em?: string | null
           funcao: string
@@ -754,6 +756,7 @@ export type Database = {
         Update: {
           admin_unidade?: boolean
           ativo?: boolean
+          atribuicao_assinatura?: string
           created_at?: string
           encerrado_em?: string | null
           funcao?: string
@@ -1166,6 +1169,13 @@ export type Database = {
           _token: string
         }
         Returns: undefined
+      }
+      atribuicoes_assinatura: {
+        Args: { _documento: string }
+        Returns: {
+          atribuicao: string
+          gestora: string
+        }[]
       }
       conta_ativa: { Args: { _uid: string }; Returns: boolean }
       devolver_analise: { Args: { _id: string }; Returns: undefined }

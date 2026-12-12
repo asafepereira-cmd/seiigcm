@@ -14,7 +14,7 @@ export const listarContas = createServerFn({ method: 'GET' }).middleware([requir
   if (error) throw new Error('Não foi possível listar as contas.');
   const [{ data: roles }, { data: paineis }] = await Promise.all([
     supabaseAdmin.from('user_roles').select('user_id,role'),
-    supabaseAdmin.from('paineis').select('user_id,nome,funcao,pode_emitir,pode_assinar,pode_comentar,ativo,tipo_painel,setor,responsavel,unidade_id,admin_unidade,pode_criar_usuarios_unidade,tramitacao_escopo'),
+    supabaseAdmin.from('paineis').select('user_id,nome,funcao,pode_emitir,pode_assinar,pode_comentar,ativo,tipo_painel,setor,responsavel,unidade_id,admin_unidade,pode_criar_usuarios_unidade,tramitacao_escopo,atribuicao_assinatura'),
   ]);
   const rolePor = new Map((roles ?? []).map(r => [r.user_id, r.role as string]));
   const painelPor = new Map((paineis ?? []).map(p => [p.user_id, p]));
@@ -75,6 +75,7 @@ export const atualizarPermissoes = createServerFn({ method: 'POST' }).middleware
     admin_unidade: z.boolean().default(false),
     pode_criar_usuarios_unidade: z.boolean().default(false),
     tramitacao_escopo: z.enum(['unidade', 'todos']).default('todos'),
+    atribuicao_assinatura: z.string().trim().max(600).default(''),
   }).refine(v => v.tipo_painel !== 'setor' || v.setor.length > 2, 'Informe o setor.')
     .refine(v => !v.admin_unidade || Boolean(v.unidade_id), 'Selecione uma unidade oficial para definir o gestor da unidade.')
     .parse(d))
@@ -88,6 +89,7 @@ export const atualizarPermissoes = createServerFn({ method: 'POST' }).middleware
       admin_unidade: data.admin_unidade,
       pode_criar_usuarios_unidade: data.admin_unidade ? data.pode_criar_usuarios_unidade : false,
       tramitacao_escopo: data.tramitacao_escopo,
+      atribuicao_assinatura: data.atribuicao_assinatura,
     });
     if (error) throw new Error('Não foi possível salvar as permissões.');
     return { ok: true };

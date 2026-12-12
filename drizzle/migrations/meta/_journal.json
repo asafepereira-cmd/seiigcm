@@ -281,6 +281,13 @@
       "when": 1796620116467,
       "tag": "0039_historico_encerramento_institucional",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1797114764813,
+      "tag": "0040_atribuicao_assinatura",
+      "breakpoints": true
     }
   ]
 }

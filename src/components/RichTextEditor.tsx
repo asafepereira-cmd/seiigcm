@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Extension } from '@tiptap/core';
+import { Extension, Node, mergeAttributes } from '@tiptap/core';
 import TextAlign from '@tiptap/extension-text-align';
 import { TextStyle, FontSize } from '@tiptap/extension-text-style';
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
@@ -12,6 +12,11 @@ import { Button } from "@/components/ui/button";
 import { plainToRich, richToPlain, tamanhoTexto, espacamentoTexto, type RichNode } from "@/lib/rich-text";
 
 const Indent=Extension.create({name:'paragraphIndent',addGlobalAttributes(){return [{types:['paragraph'],attributes:{indent:{default:0,parseHTML:element=>Number(element.dataset['indent']??0),renderHTML:attributes=>({'data-indent':attributes['indent'],style:`margin-left:${Math.min(6,Math.max(0,Number(attributes['indent'])))*8}mm`})}}}];}});
+// Indents a single line: an empty inline spacer placed at the start of that line.
+const LineIndent = Node.create({ name: 'lineIndent', group: 'inline', inline: true, atom: true, selectable: false,
+  addAttributes() { return { level: { default: 1, parseHTML: element => Number(element.dataset['level'] ?? 1), renderHTML: attributes => ({ 'data-level': attributes['level'], style: `display:inline-block;width:${Math.min(6, Math.max(1, Number(attributes['level']))) * 8}mm` }) } }; },
+  parseHTML() { return [{ tag: 'span[data-line-indent]' }]; },
+  renderHTML({ HTMLAttributes }) { return ['span', mergeAttributes({ 'data-line-indent': '' }, HTMLAttributes)]; } });
 const LineSpacing = Extension.create({ name: 'paragraphLineSpacing', addGlobalAttributes() { return [{ types: ['paragraph'], attributes: { lineSpacing: { default: 1.26, parseHTML: element => espacamentoTexto(element.style.lineHeight), renderHTML: attributes => ({ style: `line-height:${espacamentoTexto(attributes['lineSpacing'])}` }) } } }]; } });
 
 export function RichTextEditor({ text, content, onChange, basic = false }: {
@@ -25,7 +30,7 @@ export function RichTextEditor({ text, content, onChange, basic = false }: {
     immediatelyRender: false,
     extensions: [StarterKit.configure({ heading: false, blockquote: false, bulletList: false,
       orderedList: false, listItem: false, codeBlock: false, code: false,
-       horizontalRule: false, strike: false, link: false }),TextAlign.configure({types:['paragraph'],defaultAlignment:basic?'left':'justify'}),TextStyle,FontSize,Indent,LineSpacing],
+       horizontalRule: false, strike: false, link: false }),TextAlign.configure({types:['paragraph'],defaultAlignment:basic?'left':'justify'}),TextStyle,FontSize,Indent,LineIndent,LineSpacing],
     content: content ?? plainToRich(text),
     editorProps: { attributes: { class: basic ? "min-h-32 px-3 py-2 text-sm outline-none" : "document-body-text min-h-56 px-3 py-2 text-sm outline-none", role: "textbox", "aria-label": basic ? "Identificação do destinatário" : "Texto principal", "aria-multiline": "true" } },
     onUpdate: ({ editor: current }) => { const json = current.getJSON(); onChange(richToPlain(json as RichNode), json as RichNode); },
@@ -58,13 +63,34 @@ export function RichTextEditor({ text, content, onChange, basic = false }: {
       return true;
     }).run();
   }
+  /** One line selected (or just the cursor): indent that line. Whole paragraph or several: indent the paragraphs. */
+  function recuar(delta: number) {
+    if (!editor) return;
+    editor.chain().focus().command(({ tr, state: current }) => {
+      const { from, to, $from, $to } = current.selection;
+      const paragraphs = () => current.doc.nodesBetween(from, to, (node, pos) => { if (node.type.name === 'paragraph') tr.setNodeMarkup(pos, undefined, { ...node.attrs, indent: Math.min(6, Math.max(0, Number(node.attrs['indent'] ?? 0) + delta)) }); });
+      const paragraph = $from.parent, lineType = current.schema.nodes['lineIndent'];
+      if (!lineType || !$from.sameParent($to) || paragraph.type.name !== 'paragraph') { paragraphs(); return true; }
+      const start = $from.start();
+      let lineStart = start, severalLines = false;
+      paragraph.forEach((child, offset) => { if (child.type.name !== 'hardBreak') return; const pos = start + offset; if (pos < from) lineStart = pos + 1; else if (pos < to) severalLines = true; });
+      if (severalLines || (from <= start && to >= start + paragraph.content.size)) { paragraphs(); return true; }
+      const first = current.doc.nodeAt(lineStart);
+      if (first?.type === lineType) {
+        const level = Number(first.attrs['level'] ?? 1) + delta;
+        if (level < 1) tr.delete(lineStart, lineStart + 1); else tr.setNodeMarkup(lineStart, undefined, { level: Math.min(6, level) });
+      } else if (delta > 0) tr.insert(lineStart, lineType.create({ level: 1 }));
+      else paragraphs();
+      return true;
+    }).run();
+  }
   const controls = [
     { label: "Negrito", icon: Bold, active: state?.bold, action: () => editor?.chain().focus().toggleBold().run() },
     { label: "Itálico", icon: Italic, active: state?.italic, action: () => editor?.chain().focus().toggleItalic().run() },
     { label: "Sublinhado", icon: Underline, active: state?.underline, action: () => editor?.chain().focus().toggleUnderline().run() },
     { label: "Caixa alta", icon: CaseUpper, action: uppercase },
     ...([{label:'Alinhar à esquerda',icon:AlignLeft,value:'left'},{label:'Centralizar',icon:AlignCenter,value:'center'},{label:'Alinhar à direita',icon:AlignRight,value:'right'},{label:'Justificar',icon:AlignJustify,value:'justify'}].map(c=>({...c,active:state?.alignment===c.value,action:()=>editor?.chain().focus().setTextAlign(c.value).run()}))),
-    ...([{label:'Diminuir recuo',icon:IndentDecrease,delta:-1},{label:'Aumentar recuo',icon:IndentIncrease,delta:1}].map(c=>({...c,action:()=>{if(!editor)return;editor.chain().focus().command(({tr,state:current})=>{current.doc.nodesBetween(current.selection.from,current.selection.to,(node,pos)=>{if(node.type.name==='paragraph')tr.setNodeMarkup(pos,undefined,{...node.attrs,indent:Math.min(6,Math.max(0,Number(node.attrs['indent']??0)+c.delta))});});return true;}).run();}}))),
+    ...([{label:'Diminuir recuo',icon:IndentDecrease,delta:-1},{label:'Aumentar recuo',icon:IndentIncrease,delta:1}].map(c=>({...c,action:()=>recuar(c.delta)}))),
   ];
   return <div className="overflow-hidden rounded-md border border-input bg-card text-card-foreground focus-within:ring-1 focus-within:ring-ring">
      <div className="flex flex-wrap gap-1 border-b bg-muted p-1" role="toolbar" aria-label={basic ? "Formatação da identificação" : "Formatação do texto"}>

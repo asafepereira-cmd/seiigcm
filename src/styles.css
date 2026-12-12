@@ -65,6 +65,7 @@
   --color-status-sent: var(--status-sent);
   --color-status-signed: var(--status-signed);
   --color-status-ink: var(--status-ink);
+  --color-status-icon-signed: var(--status-icon-signed);
   --font-serif: var(--font-serif);
   --font-sans: var(--font-sans);
   --shadow-paper: var(--shadow-paper);
@@ -111,6 +112,7 @@
   --status-sent: oklch(0.94 0.13 99);
   --status-signed: oklch(0.88 0.11 150);
   --status-ink: oklch(0.25 0.025 260);
+  --status-icon-signed: oklch(0.56 0.16 150);
   --shadow-paper: 0 1px 2px oklch(0.2 0.05 260 / 0.08), 0 12px 32px -12px oklch(0.2 0.05 260 / 0.25);
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);

@@ -367,7 +367,7 @@ function Editor() {
             </F>
             {doc.tipo !== 'Portaria' && <F label="Formatação da data">
               <div className="grid gap-2 sm:grid-cols-2">
-                <select aria-label="Posição da data" className="h-9 rounded-md border bg-card px-2 text-sm" value={formatoDataDocumento(doc).posicao} onChange={e => set('dataPosicao', e.target.value === 'final' ? 'final' : 'acimaAssunto')}><option value="acimaAssunto">Acima do assunto</option><option value="final">Abaixo do texto final</option></select>
+                <select aria-label="Posição da data" className="h-9 rounded-md border bg-card px-2 text-sm" value={formatoDataDocumento(doc).posicao} onChange={e => set('dataPosicao', e.target.value === 'final' ? 'final' : 'acimaAssunto')}><option value="acimaAssunto">Acima do destinatário</option><option value="final">Abaixo do texto final</option></select>
                 <select aria-label="Alinhamento da data" className="h-9 rounded-md border bg-card px-2 text-sm" value={formatoDataDocumento(doc).alinhamento} onChange={e => set('dataAlinhamento', e.target.value as 'left' | 'center' | 'right')}><option value="left">Esquerda</option><option value="center">Centro</option><option value="right">Direita</option></select>
               </div>
               <label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={formatoDataDocumento(doc).negrito} onChange={e => set('dataNegrito', e.target.checked)} />Data em negrito</label>

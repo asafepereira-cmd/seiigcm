@@ -1,6 +1,6 @@
 export type TextMark = { type: string; attrs?: { fontSize?: string | null } };
-export type RichNode = { type: string; text?: string; marks?: TextMark[]; content?: RichNode[]; attrs?: { textAlign?: string | null; indent?: number; lineSpacing?: number } };
-export type TextRun = { text: string; bold: boolean; italic: boolean; underline: boolean; fontSize?: number };
+export type RichNode = { type: string; text?: string; marks?: TextMark[]; content?: RichNode[]; attrs?: { textAlign?: string | null; indent?: number; lineSpacing?: number; level?: number } };
+export type TextRun = { text: string; bold: boolean; italic: boolean; underline: boolean; fontSize?: number; /** Line-indent levels; the run carries no text. */ indent?: number };
 
 export function paragraphLayout(node: RichNode) {
   const align = node.attrs?.textAlign;
@@ -28,6 +28,7 @@ export function plainToRich(text: string): RichNode {
 export function richParagraphs(node: RichNode): TextRun[][] {
   return (node.content ?? []).map((paragraph) => (paragraph.content ?? []).flatMap((item) => {
     if (item.type === "hardBreak") return [{ text: "\n", bold: false, italic: false, underline: false }];
+    if (item.type === "lineIndent") return [{ text: "", bold: false, italic: false, underline: false, indent: Math.min(6, Math.max(1, Number(item.attrs?.level ?? 1))) }];
     if (item.type !== "text" || !item.text) return [];
     return [{ text: item.text, bold: Boolean(item.marks?.some((mark) => mark.type === "bold")),
       italic: Boolean(item.marks?.some((mark) => mark.type === "italic")),
@@ -49,7 +50,7 @@ export function unirTrechos(runs: TextRun[]): TextRun[] {
   const result: TextRun[] = [];
   for (const run of runs) {
     const previous = result.at(-1);
-    if (previous && fontStyle(previous) === fontStyle(run) && previous.underline === run.underline && previous.fontSize === run.fontSize) previous.text += run.text;
+    if (previous && !previous.indent && !run.indent && fontStyle(previous) === fontStyle(run) && previous.underline === run.underline && previous.fontSize === run.fontSize) previous.text += run.text;
     else result.push({ ...run });
   }
   return result;
@@ -76,20 +77,22 @@ export function wrapRichParagraph(runs: TextRun[], width: number, measure: (run:
         const size = measure(piece);
         if (current.length && used + size > width + 0.001) flushLine(false);
         const last = current.at(-1);
-         if (last && last.bold === piece.bold && last.italic === piece.italic && last.underline === piece.underline && last.fontSize === piece.fontSize && last.text !== " ") last.text += char;
+         if (last && !last.indent && last.bold === piece.bold && last.italic === piece.italic && last.underline === piece.underline && last.fontSize === piece.fontSize && last.text !== " ") last.text += char;
         else current.push(piece);
         used += size;
       }
     }
     word = []; pendingSpace = undefined;
   };
-  runs.forEach((run) => run.text.split(/(\s+)/).filter(Boolean).forEach((text) => {
+  runs.forEach((run) => {
+    if (run.indent) { flushWord(); pendingSpace = undefined; current.push({ ...run }); used += measure(run); return; }
+    run.text.split(/(\s+)/).filter(Boolean).forEach((text) => {
     if (/\s/.test(text)) {
       flushWord();
       if (text.includes("\n")) { text.split("\n").slice(1).forEach(() => flushLine(false)); }
       else pendingSpace = { ...run, text: " " };
     } else word.push({ ...run, text });
-  }));
+  }); });
   flushWord();
   if (current.length) flushLine(false);
   return lines;

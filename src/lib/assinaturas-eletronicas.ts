@@ -18,6 +18,8 @@ export type ExtrasPDF = {
   verificarUrl?: string;
   emissorImagem?: string | undefined;
   assinaturas?: AssinaturaGestora[];
+  /** Signature attribution text per signer key ('emissor' for the author). */
+  atribuicoes?: Record<string, string>;
 };
 
 export function gestorasDoDespacho(opcao: Despacho): GestoraKey[] {
@@ -47,16 +49,23 @@ export async function carregarSolicitacoes(documentoId: string) {
   return data ?? [];
 }
 
+export async function carregarAtribuicoes(documentoId: string): Promise<Record<string, string>> {
+  const { data } = await supabase.rpc("atribuicoes_assinatura", { _documento: documentoId });
+  return Object.fromEntries((data ?? []).map(item => [item.gestora, item.atribuicao]));
+}
+
 export async function carregarExtras(documentoId: string): Promise<ExtrasPDF> {
-  const [{ data: doc, error }, sols, { data: imgs }] = await Promise.all([
+  const [{ data: doc, error }, sols, { data: imgs }, atribuicoes] = await Promise.all([
     supabase.from("documentos").select("emitido_em,versao").eq("id", documentoId).maybeSingle(),
     carregarSolicitacoes(documentoId),
     supabase.from("assinaturas_gestoras").select("gestora, imagem"),
+    carregarAtribuicoes(documentoId),
   ]);
   if (error || !doc) throw error ?? new Error('Documento indisponível');
   const imagem = new Map((imgs ?? []).map(i => [i.gestora, i.imagem]));
   return {
     emitidoEm: doc.emitido_em,
+    atribuicoes,
     emissorImagem: imagem.get("admin"),
     verificarUrl: `${window.location.origin}/verificar/${documentoId}`,
     assinaturas: sols.filter(s=>s.versao===doc.versao).map(s => ({

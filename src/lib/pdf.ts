@@ -4,7 +4,7 @@ import { dataHora, type ExtrasPDF } from "./assinaturas-eletronicas";
 import { fontStyle, richBlocks, plainToRich, wrapRichParagraph, unirTrechos, type TextRun, type RichNode } from "./rich-text";
 import signatureSeal from '@/assets/seii-signature-seal.png.asset.json';
 import { identidadeAssinatura } from './signature-identity';
-import { LEMA_ESTADUAL, GOVERNO_ESTADUAL, VALIDACAO_ASSINATURA, corrigirNome } from './document-identity';
+import { LEMA_ESTADUAL, GOVERNO_ESTADUAL, atribuicaoAssinatura, corrigirNome } from './document-identity';
 
 async function loadImage(src: string): Promise<string> {
   const res = await fetch(src);
@@ -123,7 +123,7 @@ export async function gerarPDF(doc: Documento, salvar = true, extras: ExtrasPDF 
   };
 
   const formattedParagraphs = (content: RichNode, identification = false) => {
-    const measure = (run: TextRun) => { pdf.setFont('times', fontStyle(run)); pdf.setFontSize(run.fontSize ?? 12); const width = pdf.getTextWidth(run.text); pdf.setFontSize(12); return width; };
+    const measure = (run: TextRun) => { if (run.indent) return run.indent * 12.5; pdf.setFont('times', fontStyle(run)); pdf.setFontSize(run.fontSize ?? 12); const width = pdf.getTextWidth(run.text); pdf.setFontSize(12); return width; };
     for (const block of richBlocks(content)) {
       const left = ML + block.indent * 12.5, width = TW - block.indent * 12.5;
       for (const line of wrapRichParagraph(block.runs, width, measure)) {
@@ -138,8 +138,8 @@ export async function gerarPDF(doc: Documento, salvar = true, extras: ExtrasPDF 
         // Separate space-only operations can disappear in PDF viewers/extractors.
         for (const run of extra ? line.runs : unirTrechos(line.runs)) {
           pdf.setFont('times', fontStyle(run)); pdf.setFontSize(run.fontSize ?? 12);
-          const runWidth = pdf.getTextWidth(run.text) + (run.text === ' ' ? extra : 0);
-          pdf.text(run.text, x, y);
+          const runWidth = run.indent ? run.indent * 12.5 : pdf.getTextWidth(run.text) + (run.text === ' ' ? extra : 0);
+          if (run.text) pdf.text(run.text, x, y);
           if (run.underline) { pdf.setLineWidth(0.2); pdf.line(x, y + 0.7, x + runWidth, y + 0.7); }
           x += runWidth;
         }
@@ -152,6 +152,8 @@ export async function gerarPDF(doc: Documento, salvar = true, extras: ExtrasPDF 
   };
 
   pdf.setFontSize(12);
+  // The date sits above the recipient block (stored value keeps its legacy key).
+  if (dataDocumento.separada && dataDocumento.posicao === "acimaAssunto") imprimirData();
   if (usaIdentificacaoLivre(doc.tipo)) {
     if (textoIdentificacao(doc).trim()) {
       formattedParagraphs(doc.identificacaoFormatada ?? plainToRich(textoIdentificacao(doc)), true);
@@ -162,7 +164,6 @@ export async function gerarPDF(doc: Documento, salvar = true, extras: ExtrasPDF 
     labelLine("De:", doc.de, true);
     y += LH * 0.7;
   }
-  if (dataDocumento.separada && dataDocumento.posicao === "acimaAssunto") imprimirData();
   if (doc.assunto.trim()) {
     if (documentoSemDestinatario(doc.tipo)) {
       pdf.setFont('times', 'bold');
@@ -289,7 +290,7 @@ export async function gerarPDF(doc: Documento, salvar = true, extras: ExtrasPDF 
     const { data, hora } = dataHora(extras.emitidoEm);
     pdf.setFontSize(12);
     y += 8;
-    const text = `Documento assinado eletronicamente por ${corrigirNome(doc.assinante).toUpperCase()}, ${doc.cargo}, em ${data}, às ${hora}, ${VALIDACAO_ASSINATURA}.`;
+    const text = `Documento assinado eletronicamente por ${corrigirNome(doc.assinante).toUpperCase()}, ${doc.cargo}, em ${data}, às ${hora}, ${atribuicaoAssinatura(extras.atribuicoes?.['emissor'])}.`;
     ensure(stampHeight(text));
     y += carimbo(text, y);
   }
@@ -298,7 +299,7 @@ export async function gerarPDF(doc: Documento, salvar = true, extras: ExtrasPDF 
   for (const a of outras) {
     if (!a.assinadoEm) continue;
     const {data,hora} = dataHora(a.assinadoEm);
-    const text = `Documento assinado eletronicamente por ${a.nome}, ${a.cargo ?? ""}, em ${data}, às ${hora}, ${VALIDACAO_ASSINATURA}.`;
+    const text = `Documento assinado eletronicamente por ${a.nome}, ${a.cargo ?? ""}, em ${data}, às ${hora}, ${atribuicaoAssinatura(extras.atribuicoes?.[a.gestora])}.`;
     pdf.setFontSize(9);
     ensure(stampHeight(text)+3);
     y += carimbo(text,y)+3;

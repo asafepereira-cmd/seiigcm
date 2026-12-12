@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { NovaContaForm } from '@/components/NovaContaForm';
 import { listarContas, alterarEmail, alterarSenha, excluirConta, atualizarPermissoes } from '@/lib/contas.functions';
@@ -51,12 +52,12 @@ function Contas() {
   const [senhaId, setSenhaId] = useState<string | null>(null);
   const [emailId, setEmailId] = useState<string | null>(null);
   const [valor, setValor] = useState('');
-  const [perms, setPerms] = useState({ tipo_painel: 'individual' as 'individual'|'setor', setor: '', responsavel: '', nome: '', funcao: '', pode_emitir: false, pode_assinar: false, pode_comentar: false, ativo: true, unidade_id: null as string | null, admin_unidade: false, pode_criar_usuarios_unidade: false, tramitacao_escopo: 'todos' as TramitacaoEscopo });
+  const [perms, setPerms] = useState({ tipo_painel: 'individual' as 'individual'|'setor', setor: '', responsavel: '', nome: '', funcao: '', pode_emitir: false, pode_assinar: false, pode_comentar: false, ativo: true, unidade_id: null as string | null, admin_unidade: false, pode_criar_usuarios_unidade: false, tramitacao_escopo: 'todos' as TramitacaoEscopo, atribuicao_assinatura: '' });
   const [busy, setBusy] = useState(false);
 
   function abrirPerms(c: Conta) {
     setEditando(c);
-    setPerms({ tipo_painel: c.painel?.tipo_painel === 'setor' ? 'setor' : 'individual', setor: c.painel?.setor ?? '', responsavel: c.painel?.responsavel ?? '', nome: c.painel?.nome ?? '', funcao: c.painel?.funcao ?? '', pode_emitir: c.painel?.pode_emitir ?? false, pode_assinar: c.painel?.pode_assinar ?? false, pode_comentar: c.painel?.pode_comentar ?? false, ativo: c.painel?.ativo ?? true, unidade_id: c.painel?.unidade_id ?? null, admin_unidade: c.painel?.admin_unidade ?? false, pode_criar_usuarios_unidade: c.painel?.pode_criar_usuarios_unidade ?? false, tramitacao_escopo: c.painel?.tramitacao_escopo === 'unidade' ? 'unidade' : 'todos' });
+    setPerms({ tipo_painel: c.painel?.tipo_painel === 'setor' ? 'setor' : 'individual', setor: c.painel?.setor ?? '', responsavel: c.painel?.responsavel ?? '', nome: c.painel?.nome ?? '', funcao: c.painel?.funcao ?? '', pode_emitir: c.painel?.pode_emitir ?? false, pode_assinar: c.painel?.pode_assinar ?? false, pode_comentar: c.painel?.pode_comentar ?? false, ativo: c.painel?.ativo ?? true, unidade_id: c.painel?.unidade_id ?? null, admin_unidade: c.painel?.admin_unidade ?? false, pode_criar_usuarios_unidade: c.painel?.pode_criar_usuarios_unidade ?? false, tramitacao_escopo: c.painel?.tramitacao_escopo === 'unidade' ? 'unidade' : 'todos', atribuicao_assinatura: c.painel?.atribuicao_assinatura ?? '' });
   }
 
   return (
@@ -111,7 +112,7 @@ function Contas() {
         <DialogContent>
           <DialogHeader><DialogTitle>Editar permissão — {editando?.painel?.nome ?? editando?.email}</DialogTitle></DialogHeader>
           <div className="space-y-3">
-            <div><Label>Tipo de painel</Label><select aria-label="Tipo de painel" className="h-9 w-full rounded-md border bg-card px-2" value={perms.tipo_painel} onChange={e=>setPerms({...perms,tipo_painel:e.target.value === "setor" ? "setor" : "individual"})}><option value="individual">Emissão única — pessoa</option><option value="setor">Órgão / setor</option></select></div>{perms.tipo_painel === "setor" && <><Label>Nome do setor</Label><Input aria-label="Nome do setor" value={perms.setor} onChange={e=>setPerms({...perms,setor:e.target.value,nome:e.target.value})}/><Label>Responsável (opcional)</Label><Input value={perms.responsavel} onChange={e=>setPerms({...perms,responsavel:e.target.value})}/></>}<div><Label htmlFor="perm-nome">Nome completo</Label><Input id="perm-nome" value={perms.nome} onChange={e => setPerms({ ...perms, nome: e.target.value })} /></div>
+            <div><Label>Tipo de painel</Label><select aria-label="Tipo de painel" className="h-9 w-full rounded-md border bg-card px-2" value={perms.tipo_painel} onChange={e=>setPerms({...perms,tipo_painel:e.target.value === "setor" ? "setor" : "individual"})}><option value="individual">Usuário</option><option value="setor">Órgão / setor</option></select></div>{perms.tipo_painel === "setor" && <><Label>Nome do setor</Label><Input aria-label="Nome do setor" value={perms.setor} onChange={e=>setPerms({...perms,setor:e.target.value,nome:e.target.value})}/><Label>Responsável (opcional)</Label><Input value={perms.responsavel} onChange={e=>setPerms({...perms,responsavel:e.target.value})}/></>}<div><Label htmlFor="perm-nome">Nome completo</Label><Input id="perm-nome" value={perms.nome} onChange={e => setPerms({ ...perms, nome: e.target.value })} /></div>
             <div><Label htmlFor="perm-funcao">Função</Label><Input id="perm-funcao" value={perms.funcao} onChange={e => setPerms({ ...perms, funcao: e.target.value })} /></div>
             <div>
               <Label htmlFor="perm-unidade">Unidade oficial</Label>
@@ -126,6 +127,11 @@ function Contas() {
                 <option value="todos">Pode enviar para outros setores</option>
                 <option value="unidade">Somente entre a unidade principal vinculada</option>
               </select>
+            </div>
+            <div>
+              <Label htmlFor="perm-atribuicao">Atribuição assinatura</Label>
+              <Textarea id="perm-atribuicao" rows={4} maxLength={600} className="mt-1" placeholder="conforme Art. 8, Art. 9, § 1°, da Portaria N° 1/CEMXXXIII/GCM/CCM/DIT, de 07 de dezembro de 2026" value={perms.atribuicao_assinatura} onChange={e => setPerms({ ...perms, atribuicao_assinatura: e.target.value })} />
+              <p className="mt-1 text-xs text-muted-foreground">Aparece no final do carimbo de assinatura deste usuário. Em branco, usa “conforme Art. 25 da Portaria N° 1/CEMXXXIII/GCM/CCM/DIT, de 07 de dezembro de 2026”.</p>
             </div>
             <div className="space-y-2 rounded-md border p-3">
               <p className="text-xs font-semibold text-muted-foreground">Gestão da unidade</p>

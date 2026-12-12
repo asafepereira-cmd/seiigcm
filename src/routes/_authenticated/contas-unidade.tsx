@@ -132,7 +132,7 @@ function ContasUnidade() {
               <div>
                 <Label htmlFor="cu-tipo">Configuração do painel</Label>
                 <select id="cu-tipo" className="mt-1 h-9 w-full rounded-md border bg-card px-2 text-sm" value={tipoPainel} onChange={e => setTipoPainel(e.target.value === 'setor' ? 'setor' : 'individual')}>
-                  <option value="individual">Emissão única — pessoa</option>
+                  <option value="individual">Usuário</option>
                   <option value="setor">Órgão / setor</option>
                 </select>
               </div>
