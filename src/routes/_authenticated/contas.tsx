@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { MotivoDialog, type PedidoMotivo } from '@/components/MotivoDialog';
 import { NovaContaForm } from '@/components/NovaContaForm';
 import { listarContas, alterarEmail, alterarSenha, excluirConta, atualizarPermissoes } from '@/lib/contas.functions';
 import { listarUnidades } from '@/lib/unidades.functions';
@@ -54,6 +55,7 @@ function Contas() {
   const [valor, setValor] = useState('');
   const [perms, setPerms] = useState({ tipo_painel: 'individual' as 'individual'|'setor', setor: '', responsavel: '', nome: '', funcao: '', pode_emitir: false, pode_assinar: false, pode_comentar: false, ativo: true, unidade_id: null as string | null, admin_unidade: false, pode_criar_usuarios_unidade: false, tramitacao_escopo: 'todos' as TramitacaoEscopo, atribuicao_assinatura: '' });
   const [busy, setBusy] = useState(false);
+  const [exclusao, setExclusao] = useState<PedidoMotivo | null>(null);
 
   function abrirPerms(c: Conta) {
     setEditando(c);
@@ -80,13 +82,14 @@ function Contas() {
                 <Button size="sm" variant="outline" onClick={() => { setEmailId(c.id); setValor(c.email); }}>Alterar e-mail</Button>
                 <Button size="sm" variant="outline" onClick={() => { setSenhaId(c.id); setValor(''); }}>Alterar senha</Button>
                 <Button size="sm" variant="outline" onClick={() => abrirPerms(c)}>Editar permissão</Button>
-                <Button size="sm" variant="destructive" onClick={async () => { if (!confirm(`Excluir a conta ${c.email}?`)) return; try { await excluir({ data: { id: c.id } }); toast.success('Conta excluída'); refetch(); } catch (e) { toast.error(e instanceof Error ? e.message : 'Erro ao excluir.'); } }}>Excluir</Button>
+                <Button size="sm" variant="destructive" onClick={() => setExclusao({ titulo: `Excluir a conta ${c.email}`, confirmar: async motivo => { await excluir({ data: { id: c.id, motivo } }); toast.success('Conta excluída'); void refetch(); } })}>Excluir</Button>
               </div>
             </li>
           ))}
         </ul>
       </main>
       <AppFooter />
+      <MotivoDialog pedido={exclusao} onClose={() => setExclusao(null)} />
 
       <Dialog open={!!emailId} onOpenChange={o => !o && setEmailId(null)}>
         <DialogContent>

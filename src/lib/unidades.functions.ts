@@ -14,6 +14,7 @@ export const listarUnidades = createServerFn({ method: 'GET' }).middleware([requ
   const { data, error } = await context.supabase
     .from('unidades')
     .select('id,nome,sigla,pai_id,ativa,pode_emitir,pode_receber')
+    .is('encerrado_em', null)
     .order('nome')
     .limit(500);
   if (error) throw new Error('Não foi possível carregar as unidades.');
@@ -24,7 +25,7 @@ export const listarGestaoUnidades = createServerFn({ method: 'GET' }).middleware
   await exigirAdmin(context);
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
   const [unidadesRes, integrantesRes, usuariosRes, rolesRes, paineisRes, vinculosRes] = await Promise.all([
-    context.supabase.from('unidades').select('id,nome,sigla,pai_id,ativa,pode_emitir,pode_receber').order('nome').limit(500),
+    context.supabase.from('unidades').select('id,nome,sigla,pai_id,ativa,pode_emitir,pode_receber').is('encerrado_em', null).order('nome').limit(500),
     context.supabase.from('integrantes').select('id,nome,funcao,situacao,unidade,unidade_id').order('nome').limit(500),
     supabaseAdmin.auth.admin.listUsers({ perPage: 100 }),
     supabaseAdmin.from('user_roles').select('user_id,role'),

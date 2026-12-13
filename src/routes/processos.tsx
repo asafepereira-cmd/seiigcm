@@ -15,6 +15,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { DocumentViewer } from "@/components/DocumentViewer";
 import { DocumentPreview } from '@/components/DocumentPreview';
 import { ProcessTree } from '@/components/ProcessTree';
+import { MotivoDialog, type PedidoMotivo } from '@/components/MotivoDialog';
 import { processoFormatado, numeroFormatado, type Documento } from "@/lib/documento";
 
 export const Route = createFileRoute("/processos")({
@@ -39,6 +40,7 @@ function Processos() {
   const { ready, session, isAdmin } = useRequireSession(false);
   const [podeEmitir, setPodeEmitir] = useState(false);
   const [visualizandoDoc, setVisualizandoDoc] = useState<string | null>(null);
+  const [exclusao, setExclusao] = useState<PedidoMotivo | null>(null);
   const [rows, setRows] = useState<Processo[] | null>(null);
   const [paineis, setPaineis] = useState<{ user_id: string; nome: string; setor: string; tipo_painel: string }[]>([]);
   const [aberto, setAberto] = useState<Processo | null>(null);
@@ -297,11 +299,11 @@ function Processos() {
                   </div>
                   <Button size="sm" variant="outline" onClick={() => setVisualizandoDoc(d.id)}>Visualizar</Button>
                   {podeEmitir && <Button size="sm" variant="outline" asChild><Link to="/" search={{ id: d.id }}>Editar</Link></Button>}
-                  {podeGerir(aberto) && <Button size="icon" variant="outline" aria-label="Excluir documento" onClick={async () => {
-                    if (!confirm("Excluir este documento do processo?")) return;
-                    const { error } = await supabase.rpc("excluir_documento", { _id: d.id });
-                    if (error) toast.error("Não foi possível excluir."); else { toast.success("Documento excluído"); setDocs(c => c.filter(x => x.id !== d.id)); }
-                  }}><Trash2 className="h-4 w-4" /></Button>}
+                  {podeGerir(aberto) && <Button size="icon" variant="outline" aria-label="Excluir documento" onClick={() => setExclusao({ titulo: `Excluir ${numeroFormatado(d.dados)}`, confirmar: async motivo => {
+                    const { error } = await supabase.rpc("excluir_documento_com_motivo", { _id: d.id, _motivo: motivo });
+                    if (error) throw new Error(error.message || "Não foi possível excluir.");
+                    toast.success("Documento excluído"); setDocs(c => c.filter(x => x.id !== d.id));
+                  } })}><Trash2 className="h-4 w-4" /></Button>}
                 </div>
               ))}
               <h3 className="font-semibold">Anexos externos</h3>
@@ -333,6 +335,7 @@ function Processos() {
           </div>}
         </DialogContent>
       </Dialog>
+      <MotivoDialog pedido={exclusao} onClose={() => setExclusao(null)} />
       <DocumentViewer id={visualizandoDoc} onClose={() => setVisualizandoDoc(null)} />
     </div>
   );

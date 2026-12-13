@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from '@tanstack/react-router';
-import { Archive, Building2, Check, ContactRound, FilePlus2, FolderPlus, MoreVertical, Moon, Sun, UsersRound } from 'lucide-react';
+import { Archive, Building2, Check, ContactRound, FilePlus2, FolderPlus, History, MoreVertical, Moon, Sun, UsersRound } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { aplicarTema, CHAVE_TEMA, type TemaInterface } from '@/lib/theme';
@@ -15,7 +15,7 @@ export function AppearanceMenu({ admin, adminUnidade = false }: { admin: boolean
       <DropdownMenuItem asChild><Link to="/processos"><FolderPlus />Novo processo</Link></DropdownMenuItem>
       <DropdownMenuItem asChild><Link to="/arquivos"><Archive />Arquivos</Link></DropdownMenuItem>
       {adminUnidade && !admin && <><DropdownMenuSeparator /><DropdownMenuLabel>Minha unidade</DropdownMenuLabel><DropdownMenuItem asChild><Link to="/contas-unidade"><UsersRound />Contas da unidade</Link></DropdownMenuItem></>}
-      {admin && <><DropdownMenuSeparator /><DropdownMenuLabel>Administração</DropdownMenuLabel><DropdownMenuItem asChild><Link to="/unidades"><Building2 />Gestão de unidades</Link></DropdownMenuItem><DropdownMenuItem asChild><Link to="/integrantes"><ContactRound />Gestão SEII</Link></DropdownMenuItem><DropdownMenuItem asChild><Link to="/contas"><UsersRound />Painel de contas</Link></DropdownMenuItem></>}
+      {admin && <><DropdownMenuSeparator /><DropdownMenuLabel>Administração</DropdownMenuLabel><DropdownMenuItem asChild><Link to="/unidades"><Building2 />Gestão de unidades</Link></DropdownMenuItem><DropdownMenuItem asChild><Link to="/integrantes"><ContactRound />Gestão SEII</Link></DropdownMenuItem><DropdownMenuItem asChild><Link to="/contas"><UsersRound />Painel de contas</Link></DropdownMenuItem><DropdownMenuItem asChild><Link to="/historico-sistema"><History />Histórico do sistema</Link></DropdownMenuItem></>}
       <DropdownMenuSeparator /><DropdownMenuLabel>Visual do sistema</DropdownMenuLabel>
       <DropdownMenuItem onSelect={() => escolher('claro')}><Sun />Claro — SEI clássico{tema === 'claro' && <Check className="ml-auto" />}</DropdownMenuItem>
       <DropdownMenuItem onSelect={() => escolher('escuro')}><Moon />Escuro — atual{tema === 'escuro' && <Check className="ml-auto" />}</DropdownMenuItem>

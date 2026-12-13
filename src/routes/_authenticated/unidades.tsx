@@ -1,7 +1,9 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useEffect, useMemo, useState } from 'react';
 import { useServerFn } from '@tanstack/react-start';
-import { Building2, Pencil, Plus, Users, UserCheck } from 'lucide-react';
+import { Building2, Pencil, Plus, Trash2, Users, UserCheck } from 'lucide-react';
+import { supabase } from '@/integrations/supabase/client';
+import { MotivoDialog, type PedidoMotivo } from '@/components/MotivoDialog';
 import { toast } from 'sonner';
 import { AppHeader, AppFooter } from '@/components/AppHeader';
 import { Button } from '@/components/ui/button';
@@ -43,6 +45,7 @@ function UnidadesPage() {
   const [modalAberto, setModalAberto] = useState(false);
   const [form, setForm] = useState<FormUnidade>(FORM_INICIAL);
   const [vinculoUnidade, setVinculoUnidade] = useState<Unidade | null>(null);
+  const [exclusao, setExclusao] = useState<PedidoMotivo | null>(null);
 
   async function carregar() {
     setLoading(true);
@@ -160,6 +163,11 @@ function UnidadesPage() {
                       <Button size="sm" variant="outline" onClick={() => abrirNova(u.id)}><Plus className="h-3.5 w-3.5" />Subunidade</Button>
                       <Button size="sm" variant="outline" onClick={() => setVinculoUnidade(u)}><Users className="h-3.5 w-3.5" />Vínculos</Button>
                       <Button size="sm" variant="outline" onClick={() => abrirEdicao(u)}><Pencil className="h-3.5 w-3.5" />Editar</Button>
+                      <Button size="sm" variant="destructive" onClick={() => setExclusao({ titulo: `Excluir a unidade ${u.nome}`, descricao: 'A unidade é encerrada e sai das listas; documentos já emitidos e o histórico são preservados. Informe o motivo.', confirmar: async motivo => {
+                        const { error } = await supabase.rpc('encerrar_cadastro', { _tipo: 'unidade', _id: u.id, _motivo: motivo });
+                        if (error) throw new Error(error.message || 'Não foi possível excluir a unidade.');
+                        toast.success('Unidade excluída e registrada no histórico.'); await carregar();
+                      } })}><Trash2 className="h-3.5 w-3.5" />Excluir</Button>
                     </div>
                   </div>
                 </li>
@@ -169,6 +177,7 @@ function UnidadesPage() {
         )}
       </main>
       <AppFooter />
+      <MotivoDialog pedido={exclusao} onClose={() => setExclusao(null)} />
 
       <Dialog open={modalAberto} onOpenChange={setModalAberto}>
         <DialogContent>

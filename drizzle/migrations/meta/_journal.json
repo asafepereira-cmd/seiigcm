@@ -288,6 +288,13 @@
       "when": 1797114764813,
       "tag": "0040_atribuicao_assinatura",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1797136631974,
+      "tag": "0041_exclusao_com_motivo",
+      "breakpoints": true
     }
   ]
 }

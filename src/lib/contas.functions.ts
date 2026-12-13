@@ -47,11 +47,21 @@ export const alterarSenha = createServerFn({ method: 'POST' }).middleware([requi
   });
 
 export const excluirConta = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid(), motivo: z.string().trim().min(3).max(300) }).parse(d))
   .handler(async ({ data, context }) => {
     await exigirAdmin(context);
     if (data.id === context.userId) throw new Error('Você não pode excluir a própria conta.');
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+    const [{ data: painel }, { data: usuario }] = await Promise.all([
+      supabaseAdmin.from('paineis').select('nome,funcao,unidade_id').eq('user_id', data.id).maybeSingle(),
+      supabaseAdmin.auth.admin.getUserById(data.id),
+    ]);
+    const { error: erroHistorico } = await supabaseAdmin.from('historico_institucional').insert({
+      entidade: 'conta', entidade_id: data.id, unidade_id: painel?.unidade_id ?? null, evento: 'Exclusão',
+      nome: painel?.nome || usuario.user?.email || 'Conta', autor_id: context.userId,
+      detalhes: { motivo: data.motivo, email: usuario.user?.email ?? '', funcao: painel?.funcao ?? '' },
+    });
+    if (erroHistorico) throw new Error('Não foi possível registrar o motivo no histórico.');
     await supabaseAdmin.from('paineis').delete().eq('user_id', data.id);
     await supabaseAdmin.from('user_roles').delete().eq('user_id', data.id);
     const { error } = await supabaseAdmin.auth.admin.deleteUser(data.id);

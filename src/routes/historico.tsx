@@ -3,7 +3,10 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { useWebMCP } from "use-webmcp-tool";
 import { runWebMCPTool } from "@/lib/webmcp-telemetry";
-import { Copy, Download, Link2, Pencil, Trash2, FolderInput } from "lucide-react";
+import { CheckCircle2, Copy, Download, Filter, Link2, MoreVertical, Pencil, PenLine, Send, Trash2, FolderInput } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { MotivoDialog, type PedidoMotivo } from "@/components/MotivoDialog";
 import { Input } from "@/components/ui/input";
 import { numeroFormatado } from "@/lib/documento";
 import { Label } from "@/components/ui/label";
@@ -40,7 +43,15 @@ export const Route = createFileRoute("/historico")({
 
 type Row = { id: string; tipo: string; numero: number; ano: number; status: StatusDocumento; assunto: string; created_at: string; dados: Documento; criado_por:string|null; analise_admin:boolean; enviado_analise_em:string|null; emitido_em:string|null; versao:number };
 
+function StatusIcone({ status }: { status: StatusDocumento }) {
+  const rotulo = STATUS_DOCUMENTO[status]?.label ?? STATUS_DOCUMENTO.desenvolvendo.label;
+  const Icone = status === "assinado" ? CheckCircle2 : status === "enviado" ? Send : PenLine;
+  return <span role="img" aria-label={rotulo} title={rotulo} className="inline-flex"><Icone className={`h-4 w-4 ${status === "assinado" ? "text-status-icon-signed" : "opacity-70"}`} /></span>;
+}
+
 function Historico() {
+  const [exclusao, setExclusao] = useState<PedidoMotivo | null>(null);
+  const [statusFiltro, setStatusFiltro] = useState('');
   const { ready, session, isAdmin } = useRequireSession(false);
   const [view,setView]=useState<string|null>(null);
   const [received,setReceived]=useState<Record<string,{finalidade:string;token?:string;assinado_em:string|null}[]>>({});
@@ -154,8 +165,10 @@ function Historico() {
     supabase.from("funcoes_predefinidas").select("nome").order("nome").then(({data})=>setFuncoes((data??[]).map(f=>f.nome)));
   }, [!!envio]);
 
+  const filtrosAtivos = (aba !== 'todos' ? 1 : 0) + (unidadeFiltro ? 1 : 0) + (statusFiltro ? 1 : 0) + (campoBusca !== 'tema' ? 1 : 0);
   const visibleRows = (rows ?? [])
     .filter(row => !unidadeFiltro || (row.dados.unidade_id ?? row.dados.sigla) === unidadeFiltro)
+    .filter(row => !statusFiltro || row.status === statusFiltro)
     .filter(casaBusca)
     .filter((r) =>
       aba === "todos"
@@ -243,8 +256,19 @@ function Historico() {
       <main className="mx-auto max-w-4xl px-4 py-8">
         <div className="mb-4 flex flex-wrap items-center gap-2"><h1 className="mr-auto text-2xl font-bold text-foreground">Documentos</h1><Button asChild variant="secondary"><Link to="/" search={{}}>Novo documento</Link></Button></div>
         <div className="mb-5"><SignatureBlocks onSigned={() => { void load(); }} /></div>
-        <div className="mb-3 space-y-1"><Label htmlFor="documentos-unidade">Documentos da unidade</Label><select id="documentos-unidade" aria-label="Documentos da unidade" className="h-9 w-full rounded-md border border-input bg-card px-2 text-sm text-card-foreground" value={unidadeFiltro} onChange={e => setUnidadeFiltro(e.target.value)}><option value="">Todas as unidades disponíveis</option>{Array.from(new Map((rows ?? []).map(row => [row.dados.unidade_id ?? row.dados.sigla, row.dados.sigla])).entries()).sort((a, b) => a[1].localeCompare(b[1], 'pt-BR')).map(([id, sigla]) => <option key={id} value={id}>{sigla}</option>)}</select></div>
-        <div className="mb-3 flex flex-wrap gap-2"><select aria-label="Buscar por" className="h-9 rounded-md border bg-card px-2 text-sm text-card-foreground" value={campoBusca} onChange={e=>setCampoBusca(e.target.value as typeof campoBusca)}><option value="tema">Tema / assunto</option><option value="texto">Texto</option><option value="numero">Número</option></select><Input aria-label="Buscar documentos" placeholder="Buscar documentos" className="min-w-40 flex-1 bg-card text-card-foreground" value={busca} onChange={e=>setBusca(e.target.value)}/></div><div className="mb-4 flex gap-2">{(['todos','enviados','recebidos'] as const).map(a=><Button key={a} size="sm" variant={aba===a?'secondary':'outline'} onClick={()=>setAba(a)}>{a==='todos'?'Todos':a==='enviados'?'Enviados':'Recebidos'}</Button>)}</div>
+        <div className="mb-4 flex gap-2">
+          <Input aria-label="Buscar documentos" placeholder="Buscar documentos" className="min-w-0 flex-1 bg-card text-card-foreground" value={busca} onChange={e=>setBusca(e.target.value)}/>
+          <Popover>
+            <PopoverTrigger asChild><Button size="icon" variant="outline" aria-label="Filtros" title="Filtros" className="relative shrink-0"><Filter className="h-4 w-4" />{filtrosAtivos > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">{filtrosAtivos}</span>}</Button></PopoverTrigger>
+            <PopoverContent align="end" className="w-72 space-y-3">
+              <div className="space-y-1"><Label>Exibir</Label><div className="flex gap-1">{(['todos','enviados','recebidos'] as const).map(a=><Button key={a} size="sm" className="flex-1" variant={aba===a?'secondary':'outline'} onClick={()=>setAba(a)}>{a==='todos'?'Todos':a==='enviados'?'Enviados':'Recebidos'}</Button>)}</div></div>
+              <div className="space-y-1"><Label htmlFor="documentos-unidade">Documentos da unidade</Label><select id="documentos-unidade" className="h-9 w-full rounded-md border border-input bg-card px-2 text-sm text-card-foreground" value={unidadeFiltro} onChange={e => setUnidadeFiltro(e.target.value)}><option value="">Todas as unidades disponíveis</option>{Array.from(new Map((rows ?? []).map(row => [row.dados.unidade_id ?? row.dados.sigla, row.dados.sigla])).entries()).sort((a, b) => a[1].localeCompare(b[1], 'pt-BR')).map(([id, sigla]) => <option key={id} value={id}>{sigla}</option>)}</select></div>
+              <div className="space-y-1"><Label htmlFor="documentos-status">Situação</Label><select id="documentos-status" className="h-9 w-full rounded-md border border-input bg-card px-2 text-sm text-card-foreground" value={statusFiltro} onChange={e => setStatusFiltro(e.target.value)}><option value="">Todas</option>{Object.entries(STATUS_DOCUMENTO).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></div>
+              <div className="space-y-1"><Label htmlFor="documentos-campo">Buscar por</Label><select id="documentos-campo" className="h-9 w-full rounded-md border border-input bg-card px-2 text-sm text-card-foreground" value={campoBusca} onChange={e=>setCampoBusca(e.target.value as typeof campoBusca)}><option value="tema">Tema / assunto</option><option value="texto">Texto</option><option value="numero">Número</option></select></div>
+              {filtrosAtivos > 0 && <Button size="sm" variant="ghost" className="w-full" onClick={() => { setAba('todos'); setUnidadeFiltro(''); setStatusFiltro(''); setCampoBusca('tema'); }}>Limpar filtros</Button>}
+            </PopoverContent>
+          </Popover>
+        </div>
         {loadError ? (
           <Button variant="outline" onClick={load}>Tentar novamente</Button>
         ) : rows === null ? (
@@ -254,15 +278,14 @@ function Historico() {
         ) : (
           <ul className="space-y-3">
             {visibleRows.map((r) => (
-              <li key={r.id} className={`flex flex-col gap-3 rounded-lg border border-status-ink/15 p-4 text-status-ink sm:flex-row sm:items-center ${STATUS_DOCUMENTO[r.status]?.className ?? STATUS_DOCUMENTO.desenvolvendo.className}`}>
+              <li key={r.id} className="flex flex-col gap-3 rounded-lg border border-border bg-paper p-4 text-paper-ink sm:flex-row sm:items-center">
                 <div className="mr-auto min-w-0 flex-1 sm:min-w-48">
                   <p className="font-sans font-bold break-words">{identificacaoDocumento(r.dados)}</p>
                   <p className="break-words text-sm opacity-80">{r.assunto}</p>
                   {isReceived(r)&&<p className="mt-1 text-sm">Enviado para {Array.from(new Set(received[r.id]?.map(x=>x.finalidade==='ciencia'?'ciência':'deferimento'))).join(' e ')} por: {senders[r.criado_por??'']||r.dados.setor||r.dados.assinante||r.dados.de}</p>}
                 </div>
-                <div className="flex min-w-0 flex-wrap items-center gap-2 sm:max-w-[65%]">
-                  <span className="text-sm font-semibold">{STATUS_DOCUMENTO[r.status].label}</span>
-                  {!isReceived(r) && podeEditarDocumento(isAdmin,session?.user.id??'',r) && <Button size="sm" onClick={()=>alterarStatus(r.id,"enviado")}>Encaminhar assinaturas</Button>}
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <StatusIcone status={r.status} />
                   <Button size="sm" variant="outline" onClick={()=>setView(r.id)}>Visualizar</Button>
                   {isReceived(r)&&received[r.id]?.filter(x=>acoesDocumentoRecebido(x.finalidade,x.assinado_em).assinar&&x.token).map(x=><Button size="sm" asChild key={x.token}><Link to="/assinar/$token" params={{token:x.token??''}}>Assinar</Link></Button>)}
                   {!isReceived(r) && podeEditarDocumento(isAdmin,session?.user.id??'',r) && <Button size="sm" variant="outline" asChild>
@@ -270,35 +293,27 @@ function Historico() {
                       <Pencil className="h-4 w-4" /> Editar
                     </Link>
                   </Button>}
-                  <Button size="sm" variant="outline" onClick={() => baixar(r)}>
-                    <Download className="h-4 w-4" /> PDF
-                  </Button>
-                  {!isReceived(r) && podeEditarDocumento(isAdmin,session?.user.id??'',r) && (
-                    <Button size="sm" variant="outline" onClick={() => abrirLinks(r)}>
-                      <Link2 className="h-4 w-4" /> Links
-                    </Button>
-                  )}
-                  {r.criado_por===session?.user.id&&<Button size="sm" variant="outline" onClick={async()=>{setMoveDoc(r);setProcessId('');const {data,error}=await supabase.from('processos').select('id,numero,tema,created_at').not('aberto_em','is',null).order('numero',{ascending:false});if(error)toast.error('Não foi possível carregar processos.');setProcesses(data??[]);}}><FolderInput className="h-4 w-4"/>Mover para processo</Button>}
-                  {!isReceived(r) && podeEditarDocumento(isAdmin,session?.user.id??'',r) && <Button
-                    size="sm"
-                    variant="outline"
-                    aria-label="Excluir"
-                    onClick={async () => {
-                      if (!confirm("Excluir este documento?")) return;
-                      const { error } = await supabase.rpc("excluir_documento", { _id: r.id });
-                      if (error) { toast.error(error.message || "Não foi possível excluir o documento."); return; }
-                      toast.success("Excluído");
-                      load();
-                    }}
-                  >
-                    <Trash2 className="h-4 w-4 text-destructive" />
-                  </Button>}
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild><Button size="icon" variant="ghost" className="h-8 w-8" aria-label={`Mais ações de ${identificacaoDocumento(r.dados)}`} title="Mais ações"><MoreVertical className="h-4 w-4" /></Button></DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      {!isReceived(r) && podeEditarDocumento(isAdmin,session?.user.id??'',r) && <DropdownMenuItem onSelect={()=>alterarStatus(r.id,"enviado")}><Send />Encaminhar para assinatura</DropdownMenuItem>}
+                      <DropdownMenuItem onSelect={() => { void baixar(r); }}><Download />PDF</DropdownMenuItem>
+                      {r.criado_por===session?.user.id&&<DropdownMenuItem onSelect={async()=>{setMoveDoc(r);setProcessId('');const {data,error}=await supabase.from('processos').select('id,numero,tema,created_at').not('aberto_em','is',null).order('numero',{ascending:false});if(error)toast.error('Não foi possível carregar processos.');setProcesses(data??[]);}}><FolderInput />Mover para processo</DropdownMenuItem>}
+                      {!isReceived(r) && podeEditarDocumento(isAdmin,session?.user.id??'',r) && <DropdownMenuItem onSelect={() => { void abrirLinks(r); }}><Link2 />Links</DropdownMenuItem>}
+                      {!isReceived(r) && podeEditarDocumento(isAdmin,session?.user.id??'',r) && <><DropdownMenuSeparator /><DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => setExclusao({ titulo: `Apagar ${identificacaoDocumento(r.dados)}`, confirmar: async motivo => {
+                        const { error } = await supabase.rpc("excluir_documento_com_motivo", { _id: r.id, _motivo: motivo });
+                        if (error) throw new Error(error.message || "Não foi possível excluir o documento.");
+                        toast.success("Documento apagado"); void load();
+                      } })}><Trash2 />Apagar</DropdownMenuItem></>}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </div>
               </li>
             ))}
           </ul>
         )}
       </main>
+      <MotivoDialog pedido={exclusao} onClose={() => setExclusao(null)} />
       <DocumentViewer id={view} recebido={!!view&&!!rows?.some(r=>r.id===view&&isReceived(r))} onClose={()=>setView(null)}/>
       <Dialog open={!!moveDoc} onOpenChange={o=>!o&&setMoveDoc(null)}><DialogContent><DialogHeader><DialogTitle>Mover para processo</DialogTitle></DialogHeader><Select value={processId} onValueChange={setProcessId}><SelectTrigger aria-label="Processo de destino"><SelectValue placeholder="Selecionar processo"/></SelectTrigger><SelectContent>{processes.map(p=><SelectItem value={p.id} key={p.id}>{processoFormatado({numero:p.numero,ano:new Date(p.created_at).getFullYear()})} — {p.tema}</SelectItem>)}</SelectContent></Select>{!processes.length&&<p>Nenhum processo disponível.</p>}<Button disabled={!processId||moving} onClick={async()=>{if(!moveDoc)return;setMoving(true);const {error}=await supabase.rpc('mover_documento_processo',{_id:moveDoc.id,_processo:processId});setMoving(false);if(error)toast.error(error.message);else{toast.success('Documento movido para o processo');setMoveDoc(null);await load();}}}>{moving?'Movendo…':'Mover documento'}</Button></DialogContent></Dialog>
       <Dialog open={!!envio} onOpenChange={o => !o && setEnvio(null)}>

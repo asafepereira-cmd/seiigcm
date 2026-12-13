@@ -1235,6 +1235,10 @@ export type Database = {
       }
       excluir_anexo_processo: { Args: { _id: string }; Returns: undefined }
       excluir_documento: { Args: { _id: string }; Returns: undefined }
+      excluir_documento_com_motivo: {
+        Args: { _id: string; _motivo: string }
+        Returns: undefined
+      }
       excluir_solicitacao: { Args: { _id: string }; Returns: undefined }
       has_role: {
         Args: {
