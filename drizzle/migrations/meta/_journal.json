@@ -295,6 +295,13 @@
       "when": 1797136631974,
       "tag": "0041_exclusao_com_motivo",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1797252645283,
+      "tag": "0042_assinatura_fisica_auditada",
+      "breakpoints": true
     }
   ]
 }

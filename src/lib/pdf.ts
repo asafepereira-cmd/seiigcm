@@ -1,5 +1,5 @@
 import type { Documento } from "./documento";
-import { formatoDataDocumento, identificacaoDocumento, alinhamentoIdentificacao, documentoSemDestinatario, usaIdentificacaoLivre, textoIdentificacao } from "./documento";
+import { formatoDataDocumento, identificacaoDocumento, alinhamentoIdentificacao, documentoSemDestinatario, usaIdentificacaoLivre, textoIdentificacao, assinantesFisicos } from "./documento";
 import { dataHora, type ExtrasPDF } from "./assinaturas-eletronicas";
 import { fontStyle, richBlocks, plainToRich, wrapRichParagraph, unirTrechos, type TextRun, type RichNode } from "./rich-text";
 import signatureSeal from '@/assets/seii-signature-seal.png.asset.json';
@@ -286,23 +286,49 @@ export async function gerarPDF(doc: Documento, salvar = true, extras: ExtrasPDF 
     pdf.setDrawColor(0, 0, 0);
   };
 
-  if (extras.emitidoEm && !extras.assinaturas?.some(a => a.gestora.startsWith('emissor:') && a.assinadoEm)) {
-    const { data, hora } = dataHora(extras.emitidoEm);
-    pdf.setFontSize(12);
-    y += 8;
-    const text = `Documento assinado eletronicamente por ${corrigirNome(doc.assinante).toUpperCase()}, ${doc.cargo}, em ${data}, às ${hora}, ${atribuicaoAssinatura(extras.atribuicoes?.['emissor'])}.`;
-    ensure(stampHeight(text));
-    y += carimbo(text, y);
-  }
+  if (doc.assinaturaModo === 'fisica') {
+    const assinantes = assinantesFisicos(doc);
+    if (assinantes.length) {
+      y += 5;
+      for (const assinante of assinantes) {
+        ensure(30);
+        y += 15;
+        pdf.setDrawColor(0, 0, 0);
+        pdf.setLineWidth(0.25);
+        pdf.line(W / 2 - 62, y, W / 2 + 62, y);
+        pdf.setFont('times', 'bold');
+        pdf.setFontSize(11);
+        const nome = pdf.splitTextToSize(assinante.nome.toLocaleUpperCase('pt-BR'), 124) as string[];
+        pdf.text(nome, W / 2, y + 5, { align: 'center' });
+        y += nome.length * 5;
+        if (assinante.funcao.trim()) {
+          pdf.setFont('times', 'normal');
+          const funcao = pdf.splitTextToSize(assinante.funcao, 124) as string[];
+          pdf.text(funcao, W / 2, y, { align: 'center' });
+          y += funcao.length * 5;
+        }
+        y += 4;
+      }
+    }
+  } else {
+    if (extras.emitidoEm && !extras.assinaturas?.some(a => a.gestora.startsWith('emissor:') && a.assinadoEm)) {
+      const { data, hora } = dataHora(extras.emitidoEm);
+      pdf.setFontSize(12);
+      y += 8;
+      const text = `Documento assinado eletronicamente por ${corrigirNome(doc.assinante).toUpperCase()}, ${doc.cargo}, em ${data}, às ${hora}, ${atribuicaoAssinatura(extras.atribuicoes?.['emissor'])}.`;
+      ensure(stampHeight(text));
+      y += carimbo(text, y);
+    }
 
-  const outras = extras.assinaturas?.filter(a => a.assinadoEm).map(identidadeAssinatura) ?? [];
-  for (const a of outras) {
-    if (!a.assinadoEm) continue;
-    const {data,hora} = dataHora(a.assinadoEm);
-    const text = `Documento assinado eletronicamente por ${a.nome}, ${a.cargo ?? ""}, em ${data}, às ${hora}, ${atribuicaoAssinatura(extras.atribuicoes?.[a.gestora])}.`;
-    pdf.setFontSize(9);
-    ensure(stampHeight(text)+3);
-    y += carimbo(text,y)+3;
+    const outras = extras.assinaturas?.filter(a => a.assinadoEm).map(identidadeAssinatura) ?? [];
+    for (const a of outras) {
+      if (!a.assinadoEm) continue;
+      const {data,hora} = dataHora(a.assinadoEm);
+      const text = `Documento assinado eletronicamente por ${a.nome}, ${a.cargo ?? ""}, em ${data}, às ${hora}, ${atribuicaoAssinatura(extras.atribuicoes?.[a.gestora])}.`;
+      pdf.setFontSize(9);
+      ensure(stampHeight(text)+3);
+      y += carimbo(text,y)+3;
+    }
   }
   const comentarios = (extras.assinaturas ?? [])
     .filter(a => a.assinadoEm && a.observacoes?.trim())

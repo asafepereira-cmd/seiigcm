@@ -14,7 +14,7 @@ import { corrigirNome } from '@/lib/document-identity';
 import { RichTextEditor } from "@/components/RichTextEditor";
 import { UnitTemplates } from '@/components/UnitTemplates';
 import { tipoLivre } from '@/lib/document-models';
-import { documentoSemDestinatario, usaIdentificacaoLivre, textoIdentificacao, identificacaoDestinatario, alinhamentoIdentificacao, formatoDataDocumento } from '@/lib/documento';
+import { documentoSemDestinatario, usaIdentificacaoLivre, textoIdentificacao, identificacaoDestinatario, alinhamentoIdentificacao, formatoDataDocumento, assinantesFisicos } from '@/lib/documento';
 import { prepararFoto } from "@/lib/document-photo";
 import { richParagraphs } from "@/lib/rich-text";
 import { Button } from "@/components/ui/button";
@@ -329,9 +329,9 @@ function Editor() {
 
           <div role="toolbar" aria-label="Ações do documento" className="sticky top-0 z-10 flex flex-wrap gap-2 rounded-md border bg-card p-2">
             <Button size="icon" variant="outline" aria-label="Salvar documento" title="Salvar documento" disabled={saving || signing || sending} onClick={salvar}><Save className="size-4" /></Button>
-            <Button size="icon" aria-label={authorSigned && !precisaSalvar(full,savedSnapshot,docId) ? 'Assinado pelo emissor' : 'Assinar documento'} title={authorSigned && !precisaSalvar(full,savedSnapshot,docId) ? 'Assinado pelo emissor' : 'Assinar documento'} disabled={saving || signing || sending || (authorSigned && !precisaSalvar(full,savedSnapshot,docId))} onClick={() => {setConsent(false);setPassword('');setSignOpen(true);}}><PenLine className="size-4" /></Button>
-            <Button size="icon" variant="outline" aria-label="Encaminhar assinaturas" title="Encaminhar assinaturas" onClick={()=>forwardingRef.current?.scrollIntoView({behavior:'smooth',block:'center'})}><Send className="size-4" /></Button>
-            <Button size="icon" variant="outline" aria-label="Baixar PDF" title={generating?'Gerando PDF…':'Baixar PDF'} disabled={generating || saving || signing || sending || uploading || !podeExportar(panelType,documentStatus)} onClick={baixarPDF}><Download className="size-4" /></Button>
+            {doc.assinaturaModo !== 'fisica' && <Button size="icon" aria-label={authorSigned && !precisaSalvar(full,savedSnapshot,docId) ? 'Assinado pelo emissor' : 'Assinar documento'} title={authorSigned && !precisaSalvar(full,savedSnapshot,docId) ? 'Assinado pelo emissor' : 'Assinar documento'} disabled={saving || signing || sending || (authorSigned && !precisaSalvar(full,savedSnapshot,docId))} onClick={() => {setConsent(false);setPassword('');setSignOpen(true);}}><PenLine className="size-4" /></Button>}
+            {doc.assinaturaModo !== 'fisica' && <Button size="icon" variant="outline" aria-label="Encaminhar assinaturas" title="Encaminhar assinaturas" onClick={()=>forwardingRef.current?.scrollIntoView({behavior:'smooth',block:'center'})}><Send className="size-4" /></Button>}
+            <Button size="icon" variant="outline" aria-label="Baixar PDF" title={generating?'Gerando PDF…':'Baixar PDF'} disabled={generating || saving || signing || sending || uploading || (doc.assinaturaModo !== 'fisica' && !podeExportar(panelType,documentStatus))} onClick={baixarPDF}><Download className="size-4" /></Button>
           </div>
 
           <Group title="Identificação">

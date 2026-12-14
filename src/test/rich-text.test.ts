@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { fontStyle, plainToRich, richParagraphs, richToPlain, wrapRichParagraph, unirTrechos, richBlocks } from "@/lib/rich-text";
+import { ehAtalhoRecuoLinha, fontStyle, plainToRich, richParagraphs, richToPlain, wrapRichParagraph, unirTrechos, richBlocks } from "@/lib/rich-text";
 
 describe("Formatação do texto principal", () => {
+  it('reconhece Ctrl+R como recuo de linha sem aceitar teclas modificadas', () => {
+    const base = { key: 'r', ctrlKey: true, metaKey: false, altKey: false, shiftKey: false };
+    expect(ehAtalhoRecuoLinha(base)).toBe(true);
+    expect(ehAtalhoRecuoLinha({ ...base, key: 'R' })).toBe(true);
+    expect(ehAtalhoRecuoLinha({ ...base, ctrlKey: false })).toBe(false);
+    expect(ehAtalhoRecuoLinha({ ...base, shiftKey: true })).toBe(false);
+  });
   it('preserva o espaçamento escolhido por parágrafo e o padrão dos documentos antigos', () => {
     expect(richBlocks({ type: 'doc', content: [{ type: 'paragraph', attrs: { lineSpacing: 2 } }, { type: 'paragraph' }] }).map(block => block.lineSpacing)).toEqual([2, 1.26]);
   });

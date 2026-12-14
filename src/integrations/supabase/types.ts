@@ -212,6 +212,60 @@ export type Database = {
         }
         Relationships: []
       }
+      documento_assinaturas_fisicas: {
+        Row: {
+          auditoria: NonNullable<Json>
+          caminho: string
+          created_at: string
+          documento_id: string
+          enviado_por: string
+          id: string
+          mime_type: string
+          nome_arquivo: string
+          sha256: string
+          tamanho: number
+          validado_em: string
+          versao: number
+        }
+        ComputedFields: never
+        Insert: {
+          auditoria?: NonNullable<Json>
+          caminho: string
+          created_at?: string
+          documento_id: string
+          enviado_por: string
+          id?: string
+          mime_type: string
+          nome_arquivo: string
+          sha256: string
+          tamanho: number
+          validado_em?: string
+          versao: number
+        }
+        Update: {
+          auditoria?: NonNullable<Json>
+          caminho?: string
+          created_at?: string
+          documento_id?: string
+          enviado_por?: string
+          id?: string
+          mime_type?: string
+          nome_arquivo?: string
+          sha256?: string
+          tamanho?: number
+          validado_em?: string
+          versao?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "documento_assinaturas_fisicas_documento_id_fkey"
+            columns: ["documento_id"]
+            isOneToOne: false
+            referencedRelation: "documentos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       documento_avisos: {
         Row: {
           created_at: string
@@ -1176,6 +1230,20 @@ export type Database = {
           atribuicao: string
           gestora: string
         }[]
+      }
+      concluir_assinatura_fisica: {
+        Args: {
+          _auditoria: Json
+          _caminho: string
+          _documento: string
+          _mime_type: string
+          _nome_arquivo: string
+          _sha256: string
+          _tamanho: number
+          _usuario: string
+          _versao: number
+        }
+        Returns: string
       }
       conta_ativa: { Args: { _uid: string }; Returns: boolean }
       devolver_analise: { Args: { _id: string }; Returns: undefined }

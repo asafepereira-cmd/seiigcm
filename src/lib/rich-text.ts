@@ -15,6 +15,10 @@ export function tamanhoTexto(value: unknown) {
   return Number.isFinite(size) ? Math.min(36, Math.max(8, size)) : 12;
 }
 
+export function ehAtalhoRecuoLinha(event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey'>) {
+  return (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLocaleLowerCase() === 'r';
+}
+
 export function plainToRich(text: string): RichNode {
   return { type: "doc", content: text.split(/\n\s*\n/).map((paragraph) => ({
     type: "paragraph",

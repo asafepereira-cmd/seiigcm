@@ -17,6 +17,13 @@ export function assinantesDespacho(opcao?: Despacho) {
   return [];
 }
 
+export function assinantesFisicos(doc: Pick<Documento, "assinante" | "cargo" | "signatariosFisicos">) {
+  const autor = doc.assinante.trim() ? [{ nome: doc.assinante, funcao: doc.cargo }] : [];
+  return [...autor, ...(doc.signatariosFisicos ?? [])]
+    .filter(item => item.nome.trim())
+    .filter((item, index, todos) => todos.findIndex(outro => outro.nome.trim().toLocaleLowerCase("pt-BR") === item.nome.trim().toLocaleLowerCase("pt-BR")) === index);
+}
+
 export type Documento = {
   setor?: string;
   unidade_id?: string;
@@ -48,6 +55,8 @@ export type Documento = {
   assinante: string;
   cargo: string;
   assinaturaPng?: string;
+  assinaturaModo?: "eletronica" | "fisica";
+  signatariosFisicos?: Participante[];
   despacho?: Despacho;
   processo?: { numero: number; ano: number; tema: string };
 };

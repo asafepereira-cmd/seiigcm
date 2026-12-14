@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { Button } from "@/components/ui/button";
-import { plainToRich, richToPlain, tamanhoTexto, espacamentoTexto, type RichNode } from "@/lib/rich-text";
+import { ehAtalhoRecuoLinha, plainToRich, richToPlain, tamanhoTexto, espacamentoTexto, type RichNode } from "@/lib/rich-text";
 
 const Indent=Extension.create({name:'paragraphIndent',addGlobalAttributes(){return [{types:['paragraph'],attributes:{indent:{default:0,parseHTML:element=>Number(element.dataset['indent']??0),renderHTML:attributes=>({'data-indent':attributes['indent'],style:`margin-left:${Math.min(6,Math.max(0,Number(attributes['indent'])))*8}mm`})}}}];}});
 // Indents a single line: an empty inline spacer placed at the start of that line.
@@ -32,7 +32,17 @@ export function RichTextEditor({ text, content, onChange, basic = false }: {
       orderedList: false, listItem: false, codeBlock: false, code: false,
        horizontalRule: false, strike: false, link: false }),TextAlign.configure({types:['paragraph'],defaultAlignment:basic?'left':'justify'}),TextStyle,FontSize,Indent,LineIndent,LineSpacing],
     content: content ?? plainToRich(text),
-    editorProps: { attributes: { class: basic ? "min-h-32 px-3 py-2 text-sm outline-none" : "document-body-text min-h-56 px-3 py-2 text-sm outline-none", role: "textbox", "aria-label": basic ? "Identificação do destinatário" : "Texto principal", "aria-multiline": "true" } },
+    editorProps: {
+      attributes: { class: basic ? "min-h-32 px-3 py-2 text-sm outline-none" : "document-body-text min-h-56 px-3 py-2 text-sm outline-none", role: "textbox", "aria-label": basic ? "Identificação do destinatário" : "Texto principal", "aria-multiline": "true" },
+      handleKeyDown: (_view, event) => {
+        if (!basic && ehAtalhoRecuoLinha(event)) {
+          event.preventDefault();
+          recuar(1);
+          return true;
+        }
+        return false;
+      },
+    },
     onUpdate: ({ editor: current }) => { const json = current.getJSON(); onChange(richToPlain(json as RichNode), json as RichNode); },
   });
   const state = useEditorState({ editor, selector: ({ editor: current }) => ({
@@ -95,7 +105,7 @@ export function RichTextEditor({ text, content, onChange, basic = false }: {
   return <div className="overflow-hidden rounded-md border border-input bg-card text-card-foreground focus-within:ring-1 focus-within:ring-ring">
      <div className="flex flex-wrap gap-1 border-b bg-muted p-1" role="toolbar" aria-label={basic ? "Formatação da identificação" : "Formatação do texto"}>
       {(controls as {label:string;icon:typeof Bold;active?:boolean|undefined;action:()=>unknown}[]).filter(control => !basic || ['Negrito', 'Sublinhado', 'Caixa alta'].includes(control.label)).map(({ label, icon: Icon, active, action }) => <Button key={label} type="button" size="icon" variant={active ? "default" : "ghost"}
-        aria-label={label} title={label} aria-pressed={label === "Caixa alta" ? undefined : Boolean(active)} disabled={!editor}
+        aria-label={label} title={label === "Aumentar recuo" && !basic ? "Aumentar recuo (Ctrl+R)" : label} aria-pressed={label === "Caixa alta" ? undefined : Boolean(active)} disabled={!editor}
         onMouseDown={(e) => e.preventDefault()} onClick={action}><Icon /></Button>)}
        {!basic && <><Input type="number" min={8} max={36} step={1} aria-label="Tamanho do texto" title="Tamanho do texto em pontos" className="w-16" value={state?.fontSize??12} onChange={e=>editor?.chain().focus().setFontSize(`${tamanhoTexto(e.target.value)}pt`).run()}/>
        <select className="h-9 rounded-md border border-input bg-card px-2 text-sm" aria-label="Espaçamento entre linhas" title="Espaçamento entre linhas" value={state?.lineSpacing ?? 1.26} onChange={e => editor?.chain().focus().updateAttributes('paragraph', { lineSpacing: espacamentoTexto(e.target.value) }).run()}>{[1, 1.15, 1.26, 1.5, 2, 2.5, 3].map(spacing => <option key={spacing} value={spacing}>{String(spacing).replace('.', ',')} ×</option>)}</select>

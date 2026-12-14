@@ -3,7 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { useWebMCP } from "use-webmcp-tool";
 import { runWebMCPTool } from "@/lib/webmcp-telemetry";
-import { CheckCircle2, Copy, Download, Filter, Link2, MoreVertical, Pencil, PenLine, Send, Trash2, FolderInput } from "lucide-react";
+import { CheckCircle2, Copy, Download, Filter, Link2, MoreVertical, Pencil, PenLine, Send, Trash2, FolderInput, Upload } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { MotivoDialog, type PedidoMotivo } from "@/components/MotivoDialog";
@@ -26,6 +26,7 @@ import { DocumentViewer } from "@/components/DocumentViewer";
 import { SignatureBlocks } from '@/components/SignatureBlocks';
 import { podeEditarDocumento, acoesDocumentoRecebido } from "@/lib/document-access";
 import { notificarSignatariosDocumento } from "@/lib/email-notificacao.functions";
+import { PhysicalSignatureUpload } from '@/components/PhysicalSignatureUpload';
 
 export const Route = createFileRoute("/historico")({
   head: () => ({

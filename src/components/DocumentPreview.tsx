@@ -1,4 +1,4 @@
-import { formatoDataDocumento, identificacaoDocumento, alinhamentoIdentificacao, documentoSemDestinatario, usaIdentificacaoLivre, textoIdentificacao, type Documento } from "@/lib/documento";
+import { formatoDataDocumento, identificacaoDocumento, alinhamentoIdentificacao, documentoSemDestinatario, usaIdentificacaoLivre, textoIdentificacao, assinantesFisicos, type Documento } from "@/lib/documento";
 import { richBlocks, plainToRich } from "@/lib/rich-text";
 import { DocumentHeader } from './DocumentHeader';
 export function DocumentPreview({ doc }: { doc: Documento }) {
@@ -20,6 +20,7 @@ export function DocumentPreview({ doc }: { doc: Documento }) {
       {doc.fecho && <p className="mt-2 text-justify">{doc.fecho}</p>}
       {data.separada && data.posicao === "final" && linhaData}
       {!!doc.anexos?.length && <><p className="mt-4 font-bold">Anexos</p>{doc.anexos.map((f, i) => <figure key={i} className="mt-2 text-center"><img src={f.src} alt={f.legenda || `Anexo ${i + 1}`} className="mx-auto max-w-[80%]" /><figcaption className="text-[0.85em]">Anexo {i + 1}{f.legenda ? ` – ${f.legenda}` : ""}</figcaption></figure>)}</>}
+      {doc.assinaturaModo === 'fisica' && <section className="mt-5 space-y-5" aria-label="Assinaturas físicas">{assinantesFisicos(doc).map((assinante, index) => <div key={`${assinante.nome}-${index}`} className="mx-auto w-[75%] text-center"><div className="border-b border-paper-ink pt-5" /><p className="mt-1 break-words font-bold uppercase">{assinante.nome}</p>{assinante.funcao && <p className="break-words">{assinante.funcao}</p>}</div>)}</section>}
     </div>
   );
 }
