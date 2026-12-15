@@ -189,3 +189,22 @@ export const registrarOcorrenciaIntegrante = createServerFn({ method: 'POST' }).
     if (error) throw new Error('Não foi possível registrar a ocorrência.');
     return { ok: true };
   });
+
+export const listarIntegrantes = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  await exigirGestao(context);
+  const { data, error } = await context.supabase.from('integrantes').select('id,nome,cpf,vinculo,funcao,unidade,unidade_id,data_ingresso,situacao,created_at').order('nome').limit(200);
+  if (error) throw new Error('Não foi possível consultar os integrantes.');
+  return data;
+});
+
+export const registrarMinutaFisica = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
+  .inputValidator((value: unknown) => z.object({
+    integranteId: z.string().uuid(), tipo: z.enum(['integrante', 'credenciamento', 'voluntariado', 'outros']),
+    titulo: z.string().trim().min(2).max(300), conteudo: z.string().trim().min(2).max(60000),
+    dados: z.record(z.string(), z.unknown()),
+  }).parse(value)).handler(async ({ data, context }) => {
+    await exigirGestao(context);
+    const { data: minuta, error } = await context.supabase.from('minutas_fisicas').insert({ integrante_id: data.integranteId, tipo: data.tipo, titulo: data.titulo, conteudo: data.conteudo, dados: data.dados as never, criado_por: context.userId }).select('id').single();
+    if (error || !minuta) throw new Error('Não foi possível guardar a minuta no dossiê.');
+    return minuta;
+  });
