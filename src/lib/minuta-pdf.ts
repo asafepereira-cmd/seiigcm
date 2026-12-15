@@ -17,7 +17,7 @@ export async function gerarMinutaPDF(minuta: MinutaFisica, salvar = true) {
   const bytes = new Uint8Array(await fonteResposta.arrayBuffer());
   let binario = ''; bytes.forEach(byte => { binario += String.fromCharCode(byte); });
   pdf.addFileToVFS('bookman-header.ttf', btoa(binario)); pdf.addFont('bookman-header.ttf', 'bookman', 'bold');
-  const largura = 170, esquerda = 20, centro = 105, limite = 278, alturaLinha = 12 * 25.4 / 72 * 1.26;
+  const largura = 170, esquerda = 20, centro = 105, limite = 278, alturaLinha = 12 * 25.4 / 72 * (minuta.espacamento ? minuta.espacamento * 1.1 : 1.26);
   let y = 53;
   const cabecalho = () => {
     pdf.addImage(brasao, 'PNG', 94, 8, 22, 25, undefined, 'FAST');
@@ -42,7 +42,7 @@ export async function gerarMinutaPDF(minuta: MinutaFisica, salvar = true) {
   minuta.conteudo.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean).forEach(paragrafo => {
     paragrafo.split('\n').forEach(trecho => {
       const linhas = pdf.splitTextToSize(trecho, largura) as string[];
-      linhas.forEach((linha, indice) => { garantir(alturaLinha); if (indice < linhas.length - 1) justificar(linha); else pdf.text(linha, esquerda, y); y += alturaLinha; });
+      linhas.forEach((linha, indice) => { garantir(alturaLinha); if (indice < linhas.length - 1 && minuta.alinhamento !== 'left') justificar(linha); else pdf.text(linha, esquerda, y); y += alturaLinha; });
     });
     y += alturaLinha * 0.6;
   });

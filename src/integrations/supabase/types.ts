@@ -737,6 +737,43 @@ export type Database = {
           },
         ]
       }
+      modelos_minuta: {
+        Row: {
+          campos: NonNullable<Json>
+          configuracao: NonNullable<Json>
+          created_at: string
+          criado_por: string
+          id: string
+          numero: number
+          texto: string
+          titulo: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          campos?: NonNullable<Json>
+          configuracao?: NonNullable<Json>
+          created_at?: string
+          criado_por: string
+          id?: string
+          numero: number
+          texto?: string
+          titulo: string
+          updated_at?: string
+        }
+        Update: {
+          campos?: NonNullable<Json>
+          configuracao?: NonNullable<Json>
+          created_at?: string
+          criado_por?: string
+          id?: string
+          numero?: number
+          texto?: string
+          titulo?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       modelos_unidade: {
         Row: {
           conteudo: NonNullable<Json>
@@ -1308,6 +1345,7 @@ export type Database = {
         Returns: undefined
       }
       excluir_solicitacao: { Args: { _id: string }; Returns: undefined }
+      gestor_unidade_atual: { Args: { _unidade: string }; Returns: boolean }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
