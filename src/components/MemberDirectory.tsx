@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useServerFn } from '@tanstack/react-start';
-import { Download, FileText, Paperclip, Search, Trash2, Upload } from 'lucide-react';
+import { Download, FileText, Paperclip, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -8,17 +8,23 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { baixarAnexoIntegrante, excluirAnexoIntegrante, listarIntegrantes, obterIntegrante, prepararAnexoIntegrante, registrarAnexoIntegrante, registrarOcorrenciaIntegrante } from '@/lib/integrantes.functions';
+import { baixarAnexoIntegrante, excluirAnexoIntegrante, excluirIntegrante, listarPessoas, obterIntegrante, prepararAnexoIntegrante, registrarAnexoIntegrante, registrarOcorrenciaIntegrante } from '@/lib/integrantes.functions';
 import { listarUnidades } from '@/lib/unidades.functions';
 import { siglaUnidade, type Unidade } from '@/lib/unidades';
 import { gerarMinutaPDF } from '@/lib/minuta-pdf';
 import { hojeISO } from '@/lib/documento';
+import { MemberForm, type CadastroPessoa } from '@/components/MemberForm';
+import { MotivoDialog, type PedidoMotivo } from '@/components/MotivoDialog';
 
-type Integrante = Awaited<ReturnType<typeof listarIntegrantes>>[number];
+type Pessoas = Awaited<ReturnType<typeof listarPessoas>>;
+type Integrante = { id: string; nome: string; cpf: string; vinculo: string; funcao: string; unidade: string; unidade_id: string | null; data_ingresso: string; situacao: string };
 type Dossie = Awaited<ReturnType<typeof obterIntegrante>>;
 
 export function MemberDirectory() {
   const [rows, setRows] = useState<Integrante[]>([]);
+  const [contas, setContas] = useState<Pessoas['contas']>([]);
+  const [form, setForm] = useState<{ inicial?: CadastroPessoa } | null>(null);
+  const [pedido, setPedido] = useState<PedidoMotivo | null>(null);
   const [unidades, setUnidades] = useState<Unidade[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -27,7 +33,8 @@ export function MemberDirectory() {
   const [busy, setBusy] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const [occurrence, setOccurrence] = useState({ tipo: 'Advertência' as 'Advertência' | 'Processo' | 'Ocorrência', titulo: '', descricao: '', ocorridoEm: hojeISO() });
-  const listar = useServerFn(listarIntegrantes);
+  const listar = useServerFn(listarPessoas);
+  const excluirCadastro = useServerFn(excluirIntegrante);
   const carregarUnidades = useServerFn(listarUnidades);
   const obter = useServerFn(obterIntegrante);
   const preparar = useServerFn(prepararAnexoIntegrante);
@@ -40,7 +47,8 @@ export function MemberDirectory() {
     setLoading(true);
     try {
       const [lista, listaUnidades] = await Promise.all([listar(), carregarUnidades().catch(() => [] as Unidade[])]);
-      setRows(lista);
+      setRows(lista.integrantes as Integrante[]);
+      setContas(lista.contas);
       setUnidades(listaUnidades);
     } catch (error) { toast.error(error instanceof Error ? error.message : 'Não foi possível consultar.'); }
     finally { setLoading(false); }
@@ -80,17 +88,24 @@ export function MemberDirectory() {
 
   const termo = search.trim().toLocaleLowerCase('pt-BR');
   const filtrados = rows.filter(r => !termo || [r.nome, r.cpf, r.funcao, r.unidade, r.vinculo].some(v => v.toLocaleLowerCase('pt-BR').includes(termo)));
+  const contasFiltradas = contas.filter(c => !termo || [c.nome, c.funcao].some(v => v.toLocaleLowerCase('pt-BR').includes(termo)));
+  const fechar = () => { setSelected(undefined); setDossie(undefined); };
 
   return <>
     <section className="rounded-lg border bg-card p-4 text-card-foreground">
-      <div className="relative"><Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" /><Input aria-label="Buscar integrante" placeholder="Buscar por nome, documento, função ou unidade" className="pl-9" value={search} onChange={e => setSearch(e.target.value)} /></div>
-      <p className="mt-3 text-sm text-muted-foreground">{filtrados.length} de {rows.length} integrante(s)</p>
-      {loading ? <p className="py-10 text-center">Carregando integrantes…</p> : !filtrados.length ? <p className="py-10 text-center text-muted-foreground">Nenhum integrante encontrado.</p> : <ul className="mt-4 divide-y">{filtrados.map(r => <li key={r.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center"><div className="min-w-0 flex-1"><button className="text-left font-semibold text-primary underline-offset-4 hover:underline" onClick={() => void abrir(r.id)}>{r.nome}</button><p className="mt-1 text-sm text-muted-foreground">{r.funcao || r.vinculo} · {r.unidade}{r.unidade_id ? ` (${siglaUnidade(r.unidade_id, unidades)})` : ''}</p><p className="mt-1 text-xs text-muted-foreground">Ingresso: {r.data_ingresso.split('-').reverse().join('/')} · {r.situacao}</p></div><Button variant="outline" onClick={() => void abrir(r.id)}>Abrir ficha</Button></li>)}</ul>}
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2"><div className="relative min-w-0"><Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" /><Input aria-label="Buscar cadastro" placeholder="Buscar por nome, documento, função ou unidade" className="pl-9" value={search} onChange={e => setSearch(e.target.value)} /></div><Button className="shrink-0" onClick={() => setForm({})}><Plus className="h-4 w-4" />Novo cadastro</Button></div>
+      <p className="mt-3 text-sm text-muted-foreground">{filtrados.length} de {rows.length} cadastro(s)</p>
+      {loading ? <p className="py-10 text-center">Carregando cadastros…</p> : !filtrados.length ? <p className="py-10 text-center text-muted-foreground">Nenhum cadastro encontrado.</p> : <ul className="mt-4 divide-y">{filtrados.map(r => <li key={r.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center"><div className="min-w-0 flex-1"><button className="text-left font-semibold text-primary underline-offset-4 hover:underline" onClick={() => void abrir(r.id)}>{r.nome}</button><p className="mt-1 text-sm text-muted-foreground">{r.funcao || r.vinculo} · {r.unidade}{r.unidade_id ? ` (${siglaUnidade(r.unidade_id, unidades)})` : ''}</p><p className="mt-1 text-xs text-muted-foreground">Ingresso: {r.data_ingresso.split('-').reverse().join('/')} · {r.situacao}</p></div><Button variant="outline" onClick={() => void abrir(r.id)}>Abrir ficha</Button></li>)}</ul>}
     </section>
+    {contasFiltradas.length > 0 && <section className="mt-5 rounded-lg border bg-card p-4 text-card-foreground">
+      <h2 className="font-semibold">Usuários do sistema</h2><p className="mt-1 text-sm text-muted-foreground">Contas pessoais com acesso ao SEII. A edição de acesso é feita no painel de contas.</p>
+      <ul className="mt-3 divide-y">{contasFiltradas.map(c => <li key={c.id} className="py-3"><p className="font-medium">{c.nome}</p><p className="text-sm text-muted-foreground">{c.funcao || 'Sem função informada'}{c.unidade_id ? ` · ${siglaUnidade(c.unidade_id, unidades)}` : ''}</p></li>)}</ul>
+    </section>}
 
-    <Dialog open={!!selected} onOpenChange={open => { if (!open) { setSelected(undefined); setDossie(undefined); } }}>
+    <Dialog open={!!selected} onOpenChange={open => { if (!open) fechar(); }}>
       <DialogContent className="max-h-[92svh] overflow-y-auto sm:max-w-4xl"><DialogHeader><DialogTitle>{dossie?.integrante.nome ?? 'Ficha do integrante'}</DialogTitle><DialogDescription>Dossiê individual, documentos, minutas e histórico funcional.</DialogDescription></DialogHeader>
         {busy && !dossie ? <p className="py-10 text-center">Abrindo dossiê…</p> : dossie && <div className="space-y-6">
+          <div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={() => setForm({ inicial: dossie.integrante as CadastroPessoa })}><Pencil className="h-4 w-4" />Editar cadastro</Button><Button size="sm" variant="outline" className="text-destructive" onClick={() => setPedido({ titulo: `Excluir o cadastro de ${dossie.integrante.nome}?`, descricao: 'O cadastro, os anexos e as ocorrências serão apagados. Informe o motivo; ele fica no histórico do sistema.', confirmar: async motivo => { await excluirCadastro({ data: { id: dossie.integrante.id, motivo } }); toast.success('Cadastro excluído.'); fechar(); await carregar(); } })}><Trash2 className="h-4 w-4" />Excluir cadastro</Button></div>
           <section className="grid gap-3 rounded-md border p-4 sm:grid-cols-3"><Info label="Vínculo" value={dossie.integrante.vinculo} /><Info label="Função" value={dossie.integrante.funcao} /><Info label="Situação" value={dossie.integrante.situacao} /><Info label="CPF/CNPJ" value={dossie.integrante.cpf} /><Info label="Unidade" value={dossie.integrante.unidade_id ? `${dossie.integrante.unidade} (${siglaUnidade(dossie.integrante.unidade_id, unidades)})` : dossie.integrante.unidade} /><Info label="Ingresso" value={dossie.integrante.data_ingresso.split('-').reverse().join('/')} /><Info label="Telefone" value={dossie.integrante.telefone} /><Info label="E-mail" value={dossie.integrante.email} /><Info label="Nascimento" value={dossie.integrante.data_nascimento?.split('-').reverse().join('/')} /></section>
           <section><div className="mb-3 flex flex-wrap items-center gap-2"><h3 className="mr-auto flex items-center gap-2 font-semibold"><Paperclip className="h-4 w-4" />Documentos assinados e anexos</h3><Button size="sm" disabled={busy} onClick={() => fileInput.current?.click()}><Upload className="h-4 w-4" />Anexar</Button><input ref={fileInput} className="hidden" type="file" accept="application/pdf,image/jpeg,image/png" aria-label="Anexar documento do integrante" onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; void upload(file); }} /></div>
             {!dossie.anexos.length ? <p className="text-sm text-muted-foreground">Nenhum documento anexado.</p> : <ul className="divide-y rounded-md border">{dossie.anexos.map(a => <li key={a.id} className="flex items-center gap-2 p-3"><FileText className="h-4 w-4 shrink-0" /><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{a.nome}</p><p className="text-xs text-muted-foreground">{(a.tamanho / 1024 / 1024).toFixed(2)} MB</p></div><Button size="icon" variant="outline" aria-label={`Abrir ${a.nome}`} disabled={busy} onClick={async () => { setBusy(true); try { const result = await baixar({ data: { id: a.id } }); window.open(result.url, '_blank', 'noopener'); } catch (error) { toast.error(error instanceof Error ? error.message : 'Não foi possível abrir.'); } finally { setBusy(false); } }}><Download className="h-4 w-4" /></Button><Button size="icon" variant="outline" aria-label={`Excluir ${a.nome}`} disabled={busy} onClick={async () => { if (!confirm(`Excluir ${a.nome}?`)) return; setBusy(true); try { await excluir({ data: { id: a.id } }); toast.success('Documento excluído.'); await abrir(a.integrante_id); } catch (error) { toast.error(error instanceof Error ? error.message : 'Não foi possível excluir.'); } finally { setBusy(false); } }}><Trash2 className="h-4 w-4" /></Button></li>)}</ul>}
@@ -102,6 +117,12 @@ export function MemberDirectory() {
         </div>}
       </DialogContent>
     </Dialog>
+    <Dialog open={!!form} onOpenChange={open => { if (!open) setForm(null); }}>
+      <DialogContent className="sm:max-w-3xl"><DialogHeader><DialogTitle>{form?.inicial ? 'Editar cadastro' : 'Novo cadastro'}</DialogTitle><DialogDescription>Dados da pessoa, do integrante ou do parceiro.</DialogDescription></DialogHeader>
+        {form && <MemberForm key={form.inicial?.id ?? 'novo'} {...(form.inicial ? { inicial: form.inicial } : {})} onSaved={id => { setForm(null); void carregar(); if (selected) void abrir(id); }} />}
+      </DialogContent>
+    </Dialog>
+    <MotivoDialog pedido={pedido} onClose={() => setPedido(null)} />
   </>;
 }
 

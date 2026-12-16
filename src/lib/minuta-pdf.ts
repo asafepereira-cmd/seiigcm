@@ -29,7 +29,7 @@ export async function gerarMinutaPDF(minuta: MinutaFisica, salvar = true) {
   pdf.setFont('times', 'normal'); pdf.setFontSize(12);
   pdf.text(`Boa Vista - ${dataExtenso(minuta.data)}`, 190, y, { align: 'right' }); y += 12;
   pdf.setFont('times', 'bold');
-  pdf.splitTextToSize(`MINUTA PARA ASSINATURA FÍSICA\n${minuta.titulo}`, largura).forEach((linha: string) => { garantir(7); pdf.text(linha, centro, y, { align: 'center' }); y += 6; });
+  pdf.splitTextToSize(minuta.somenteTitulo ? minuta.titulo : `MINUTA PARA ASSINATURA FÍSICA\n${minuta.titulo}`, largura).forEach((linha: string) => { garantir(7); pdf.text(linha, centro, y, { align: 'center' }); y += 6; });
   y += 4;
   const justificar = (linha: string) => {
     const palavras = linha.trim().split(/\s+/);

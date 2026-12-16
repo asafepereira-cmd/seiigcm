@@ -66,5 +66,6 @@ export function preencherModelo(modelo: Pick<ModeloMinuta, 'titulo' | 'campos' |
     data,
     espacamento: modelo.configuracao.espacamento,
     alinhamento: modelo.configuracao.alinhamento,
+    somenteTitulo: true,
   };
 }

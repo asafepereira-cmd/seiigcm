@@ -1,109 +1,106 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useServerFn } from '@tanstack/react-start';
-import { Download, Plus, Save, Trash2 } from 'lucide-react';
+import { Plus, Save, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { MinutaFisicaPreview } from '@/components/MinutaFisicaPreview';
-import { registrarMinutaFisica, salvarIntegrante } from '@/lib/integrantes.functions';
+import { salvarIntegrante } from '@/lib/integrantes.functions';
 import { listarUnidades } from '@/lib/unidades.functions';
 import { ordenarUnidadesHierarquia, type Unidade } from '@/lib/unidades';
-import { gerarMinutaPDF } from '@/lib/minuta-pdf';
-import { dadosMinutaIniciais, montarMinuta, ROTULOS_MINUTA, TIPOS_MINUTA, type DadosMinuta, type TipoMinuta } from '@/lib/minutas';
+import { hojeISO } from '@/lib/documento';
 
-export function MemberForm({ onSaved }: { onSaved?: (id: string) => void }) {
-  const [tipo, setTipo] = useState<TipoMinuta>('integrante');
-  const [dados, setDados] = useState<DadosMinuta>(dadosMinutaIniciais);
-  const [unidadeId, setUnidadeId] = useState<string | null>(null);
+export type CadastroPessoa = {
+  id: string; nome: string; cpf: string; rg: string; data_nascimento: string | null; telefone: string; email: string;
+  endereco: string; vinculo: string; funcao: string; unidade: string; unidade_id: string | null; data_ingresso: string;
+  situacao: string; observacoes: string; dados_extras: unknown;
+};
+type Situacao = 'Ativo' | 'Afastado' | 'Desligado';
+type Extra = { rotulo: string; valor: string };
+const VINCULOS = ['Integrante', 'Colaborador', 'Parceiro', 'Voluntário', 'Prestador de serviço', 'Empresa credenciada'];
+
+function extrasDe(valor: unknown): Extra[] {
+  return Array.isArray(valor) ? valor.flatMap(e => e && typeof e.rotulo === 'string' ? [{ rotulo: e.rotulo as string, valor: typeof e.valor === 'string' ? e.valor as string : '' }] : []) : [];
+}
+
+function estadoInicial(c?: CadastroPessoa) {
+  return {
+    nome: c?.nome ?? '', cpf: c?.cpf ?? '', rg: c?.rg ?? '', dataNascimento: c?.data_nascimento ?? '', telefone: c?.telefone ?? '',
+    email: c?.email ?? '', endereco: c?.endereco ?? '', vinculo: c?.vinculo ?? 'Integrante', funcao: c?.funcao ?? '',
+    unidade: c?.unidade ?? '', unidadeId: c?.unidade_id ?? null as string | null, dataIngresso: c?.data_ingresso ?? hojeISO(),
+    situacao: (c?.situacao === 'Afastado' || c?.situacao === 'Desligado' ? c.situacao : 'Ativo') as Situacao,
+    observacoes: c?.observacoes ?? '', extras: extrasDe(c?.dados_extras),
+  };
+}
+
+/** Registration form for people and members; drafts are produced in the separate models module. */
+export function MemberForm({ inicial, onSaved }: { inicial?: CadastroPessoa; onSaved?: (id: string) => void }) {
+  const [d, setD] = useState(() => estadoInicial(inicial));
   const [unidades, setUnidades] = useState<Unidade[]>([]);
-  const [integranteId, setIntegranteId] = useState<string>();
-  const [snapshot, setSnapshot] = useState('');
   const [busy, setBusy] = useState(false);
   const salvar = useServerFn(salvarIntegrante);
-  const registrarMinuta = useServerFn(registrarMinutaFisica);
   const carregarUnidades = useServerFn(listarUnidades);
   useEffect(() => { void carregarUnidades().then(setUnidades).catch(() => {}); }, []);
   const opcoesUnidade = ordenarUnidadesHierarquia(unidades);
-  const minuta = montarMinuta(tipo, dados);
-  const atualizar = <K extends keyof DadosMinuta>(campo: K, valor: DadosMinuta[K]) => setDados(atual => ({ ...atual, [campo]: valor }));
+  const set = <K extends keyof typeof d>(campo: K, valor: (typeof d)[K]) => setD(atual => ({ ...atual, [campo]: valor }));
 
-  async function persistir(aviso = true) {
+  async function persistir() {
     setBusy(true);
     try {
       const salvo = await salvar({ data: {
-        ...(integranteId ? { id: integranteId } : {}), nome: dados.nome, cpf: dados.documento, rg: dados.rg,
-        data_nascimento: dados.dataNascimento || null, telefone: dados.telefone, email: dados.email,
-        endereco: dados.endereco, vinculo: ROTULOS_MINUTA[tipo], funcao: dados.funcao,
-        unidade: dados.unidade, unidade_id: unidadeId, data_ingresso: dados.dataIngresso, situacao: dados.situacao,
-        observacoes: dados.observacoes, dados_extras: dados.camposExtras,
+        ...(inicial ? { id: inicial.id } : {}), nome: d.nome, cpf: d.cpf, rg: d.rg, data_nascimento: d.dataNascimento || null,
+        telefone: d.telefone, email: d.email, endereco: d.endereco, vinculo: d.vinculo, funcao: d.funcao, unidade: d.unidade,
+        unidade_id: d.unidadeId, data_ingresso: d.dataIngresso, situacao: d.situacao, observacoes: d.observacoes,
+        dados_extras: d.extras.filter(e => e.rotulo.trim() || e.valor.trim()),
       } });
-      setIntegranteId(salvo.id); setSnapshot(JSON.stringify({ tipo, dados }));
-      if (aviso) toast.success(integranteId ? 'Cadastro atualizado.' : 'Integrante cadastrado. A minuta já pode ser impressa.');
+      toast.success(inicial ? 'Cadastro atualizado.' : 'Cadastro salvo.');
       onSaved?.(salvo.id);
-      return salvo.id;
-    } catch (error) { toast.error(error instanceof Error ? error.message : 'Não foi possível salvar.'); return undefined; }
+    } catch (error) { toast.error(error instanceof Error ? error.message : 'Não foi possível salvar.'); }
     finally { setBusy(false); }
   }
 
-  async function exportar() {
-    const id = integranteId && snapshot === JSON.stringify({ tipo, dados }) ? integranteId : await persistir(false);
-    if (!id) return;
-    setBusy(true);
-    try {
-      const atual = montarMinuta(tipo, dados);
-      await registrarMinuta({ data: { integranteId: id, tipo, titulo: atual.titulo, conteudo: atual.conteudo, dados: { ...dados } } });
-      await gerarMinutaPDF(atual);
-      toast.success('PDF da minuta gerado e guardado no dossiê.');
-    } catch (error) { toast.error(error instanceof Error ? error.message : 'Não foi possível gerar a minuta.'); }
-    finally { setBusy(false); }
-  }
-
-  return <div className="grid gap-6 lg:grid-cols-2">
-    <form className="space-y-5 rounded-lg border bg-card p-4 text-card-foreground" onSubmit={event => { event.preventDefault(); void persistir(); }}>
-      <div>
-        <Label htmlFor="member-draft-type">Modelo de cadastro e minuta</Label>
-        <select id="member-draft-type" className="mt-1 h-10 w-full rounded-md border bg-card px-3 text-sm" value={tipo} onChange={event => { setTipo(event.target.value as TipoMinuta); atualizar('vinculo', ROTULOS_MINUTA[event.target.value as TipoMinuta]); }}>
-          {TIPOS_MINUTA.map(item => <option key={item} value={item}>{ROTULOS_MINUTA[item]}</option>)}
+  return <form className="space-y-5" onSubmit={event => { event.preventDefault(); void persistir(); }}>
+    <fieldset className="grid gap-3 sm:grid-cols-2">
+      <legend className="px-1 text-sm font-semibold">Identificação</legend>
+      <Field id="member-name" label="Nome completo / Razão social" className="sm:col-span-2"><Input id="member-name" required minLength={3} maxLength={200} value={d.nome} onChange={e => set('nome', e.target.value)} /></Field>
+      <Field id="member-document" label="CPF / CNPJ"><Input id="member-document" maxLength={30} value={d.cpf} onChange={e => set('cpf', e.target.value)} /></Field>
+      <Field id="member-rg" label="RG (opcional)"><Input id="member-rg" maxLength={30} value={d.rg} onChange={e => set('rg', e.target.value)} /></Field>
+      <Field id="member-birth" label="Data de nascimento"><Input id="member-birth" type="date" value={d.dataNascimento} onChange={e => set('dataNascimento', e.target.value)} /></Field>
+      <Field id="member-entry" label="Data de ingresso"><Input id="member-entry" type="date" required value={d.dataIngresso} onChange={e => set('dataIngresso', e.target.value)} /></Field>
+      <Field id="member-phone" label="Telefone"><Input id="member-phone" maxLength={40} value={d.telefone} onChange={e => set('telefone', e.target.value)} /></Field>
+      <Field id="member-email" label="E-mail"><Input id="member-email" type="email" maxLength={200} value={d.email} onChange={e => set('email', e.target.value)} /></Field>
+      <Field id="member-address" label="Endereço" className="sm:col-span-2"><Input id="member-address" maxLength={500} value={d.endereco} onChange={e => set('endereco', e.target.value)} /></Field>
+    </fieldset>
+    <fieldset className="grid gap-3 border-t pt-4 sm:grid-cols-2">
+      <legend className="px-1 text-sm font-semibold">Vínculo</legend>
+      <Field id="member-bond" label="Tipo de vínculo"><Input id="member-bond" required minLength={2} maxLength={100} list="member-bond-options" value={d.vinculo} onChange={e => set('vinculo', e.target.value)} /><datalist id="member-bond-options">{VINCULOS.map(v => <option key={v} value={v} />)}</datalist></Field>
+      <Field id="member-role" label="Função / Atividade"><Input id="member-role" maxLength={200} value={d.funcao} onChange={e => set('funcao', e.target.value)} /></Field>
+      {opcoesUnidade.length > 0 && <Field id="member-unit-official" label="Unidade oficial">
+        <select id="member-unit-official" className="h-9 w-full rounded-md border bg-card px-2 text-sm" value={d.unidadeId ?? ''} onChange={e => {
+          const id = e.target.value || null;
+          const escolhida = unidades.find(u => u.id === id);
+          setD(atual => ({ ...atual, unidadeId: id, unidade: escolhida ? escolhida.nome : atual.unidade }));
+        }}>
+          <option value="">Sem vínculo oficial</option>
+          {opcoesUnidade.map(item => <option key={item.unidade.id} value={item.unidade.id}>{item.unidade.nome} ({item.siglaCompleta})</option>)}
         </select>
-        <p className="mt-2 text-xs text-muted-foreground">A minuta não recebe número oficial nem assinatura eletrônica. O PDF terá espaços para assinatura física.</p>
-      </div>
-      <fieldset className="grid gap-3 border-t pt-4 sm:grid-cols-2">
-        <legend className="px-1 text-sm font-semibold">Identificação</legend>
-        <Field id="member-name" label="Nome completo / Razão social" className="sm:col-span-2"><Input id="member-name" required minLength={3} maxLength={200} value={dados.nome} onChange={e => atualizar('nome', e.target.value)} /></Field>
-        <Field id="member-document" label="CPF / CNPJ"><Input id="member-document" maxLength={30} value={dados.documento} onChange={e => atualizar('documento', e.target.value)} /></Field>
-        <Field id="member-rg" label="RG (opcional)"><Input id="member-rg" maxLength={30} value={dados.rg} onChange={e => atualizar('rg', e.target.value)} /></Field>
-        <Field id="member-birth" label="Data de nascimento"><Input id="member-birth" type="date" value={dados.dataNascimento} onChange={e => atualizar('dataNascimento', e.target.value)} /></Field>
-        <Field id="member-entry" label="Data de ingresso / emissão"><Input id="member-entry" type="date" required value={dados.dataIngresso} onChange={e => atualizar('dataIngresso', e.target.value)} /></Field>
-        <Field id="member-phone" label="Telefone"><Input id="member-phone" maxLength={40} value={dados.telefone} onChange={e => atualizar('telefone', e.target.value)} /></Field>
-        <Field id="member-email" label="E-mail"><Input id="member-email" type="email" maxLength={200} value={dados.email} onChange={e => atualizar('email', e.target.value)} /></Field>
-        <Field id="member-address" label="Endereço" className="sm:col-span-2"><Input id="member-address" maxLength={500} value={dados.endereco} onChange={e => atualizar('endereco', e.target.value)} /></Field>
-        <Field id="member-role" label="Função / Atividade"><Input id="member-role" maxLength={200} value={dados.funcao} onChange={e => atualizar('funcao', e.target.value)} /></Field>
-        {opcoesUnidade.length > 0 && (
-          <Field id="member-unit-official" label="Unidade oficial">
-            <select id="member-unit-official" className="h-9 w-full rounded-md border bg-card px-2 text-sm" value={unidadeId ?? ''} onChange={e => {
-              const id = e.target.value || null;
-              setUnidadeId(id);
-              const escolhida = unidades.find(u => u.id === id);
-              if (escolhida) atualizar('unidade', escolhida.nome);
-            }}>
-              <option value="">Sem vínculo oficial</option>
-              {opcoesUnidade.map(item => <option key={item.unidade.id} value={item.unidade.id}>{item.unidade.nome} ({item.siglaCompleta})</option>)}
-            </select>
-          </Field>
-        )}
-        <Field id="member-unit" label="Unidade (texto na minuta)"><Input id="member-unit" required maxLength={200} value={dados.unidade} onChange={e => atualizar('unidade', e.target.value)} /></Field>
-        <Field id="member-status" label="Situação"><select id="member-status" className="h-9 w-full rounded-md border bg-card px-2 text-sm" value={dados.situacao} onChange={e => atualizar('situacao', e.target.value as DadosMinuta['situacao'])}><option>Ativo</option><option>Afastado</option><option>Desligado</option></select></Field>
-      </fieldset>
-      {tipo === 'credenciamento' && <fieldset className="grid gap-3 border-t pt-4 sm:grid-cols-2"><legend className="px-1 text-sm font-semibold">Credenciamento</legend><Field id="accreditation-company" label="Empresa / Prestador"><Input id="accreditation-company" value={dados.empresa} onChange={e => atualizar('empresa', e.target.value)} /></Field><Field id="accreditation-responsible" label="Responsável legal"><Input id="accreditation-responsible" value={dados.responsavel} onChange={e => atualizar('responsavel', e.target.value)} /></Field><Field id="accreditation-object" label="Objeto" className="sm:col-span-2"><Textarea id="accreditation-object" value={dados.objeto} onChange={e => atualizar('objeto', e.target.value)} /></Field><Field id="accreditation-validity" label="Vigência (opcional)" className="sm:col-span-2"><Input id="accreditation-validity" value={dados.vigencia} onChange={e => atualizar('vigencia', e.target.value)} /></Field></fieldset>}
-      {tipo === 'voluntariado' && <fieldset className="grid gap-3 border-t pt-4 sm:grid-cols-2"><legend className="px-1 text-sm font-semibold">Ação ou evento</legend><Field id="volunteer-event" label="Ação / Evento" className="sm:col-span-2"><Input id="volunteer-event" value={dados.evento} onChange={e => atualizar('evento', e.target.value)} /></Field><Field id="volunteer-place" label="Local"><Input id="volunteer-place" value={dados.local} onChange={e => atualizar('local', e.target.value)} /></Field><Field id="volunteer-period" label="Período"><Input id="volunteer-period" value={dados.vigencia} onChange={e => atualizar('vigencia', e.target.value)} /></Field></fieldset>}
-      {tipo === 'outros' && <fieldset className="space-y-3 border-t pt-4"><legend className="px-1 text-sm font-semibold">Termo personalizado</legend><Field id="custom-title" label="Título do termo"><Input id="custom-title" value={dados.objeto} onChange={e => atualizar('objeto', e.target.value)} /></Field>{dados.camposExtras.map((campo, indice) => <div key={indice} className="flex items-end gap-2"><Field id={`custom-label-${indice}`} label="Campo"><Input id={`custom-label-${indice}`} aria-label={`Nome do campo ${indice + 1}`} value={campo.rotulo} onChange={e => atualizar('camposExtras', dados.camposExtras.map((c, i) => i === indice ? { ...c, rotulo: e.target.value } : c))} /></Field><Field id={`custom-value-${indice}`} label="Conteúdo"><Input id={`custom-value-${indice}`} aria-label={`Conteúdo do campo ${indice + 1}`} value={campo.valor} onChange={e => atualizar('camposExtras', dados.camposExtras.map((c, i) => i === indice ? { ...c, valor: e.target.value } : c))} /></Field><Button type="button" size="icon" variant="outline" aria-label={`Remover campo ${indice + 1}`} onClick={() => atualizar('camposExtras', dados.camposExtras.filter((_, i) => i !== indice))}><Trash2 className="h-4 w-4" /></Button></div>)}<Button type="button" variant="outline" disabled={dados.camposExtras.length >= 30} onClick={() => atualizar('camposExtras', [...dados.camposExtras, { rotulo: '', valor: '' }])}><Plus className="h-4 w-4" />Adicionar campo</Button><Field id="custom-text" label="Texto e condições"><Textarea id="custom-text" rows={8} value={dados.textoPersonalizado} onChange={e => atualizar('textoPersonalizado', e.target.value)} /></Field></fieldset>}
-      <Field id="member-notes" label="Observações internas / do termo"><Textarea id="member-notes" rows={3} value={dados.observacoes} onChange={e => atualizar('observacoes', e.target.value)} /></Field>
-      <div className="flex flex-wrap gap-2 border-t pt-4"><Button type="submit" disabled={busy}><Save className="h-4 w-4" />{busy ? 'Aguarde…' : integranteId ? 'Atualizar cadastro' : 'Salvar cadastro'}</Button><Button type="button" variant="outline" disabled={busy || dados.nome.trim().length < 3} onClick={() => void exportar()}><Download className="h-4 w-4" />Gerar PDF para assinatura física</Button></div>
-    </form>
-    <aside className="min-w-0 lg:sticky lg:top-20 lg:self-start"><p className="mb-2 text-xs font-medium uppercase tracking-wider text-foreground">Prévia da minuta</p><MinutaFisicaPreview minuta={minuta} /></aside>
-  </div>;
+      </Field>}
+      <Field id="member-unit" label="Unidade / Setor"><Input id="member-unit" required minLength={2} maxLength={200} value={d.unidade} onChange={e => set('unidade', e.target.value)} /></Field>
+      <Field id="member-status" label="Situação"><select id="member-status" className="h-9 w-full rounded-md border bg-card px-2 text-sm" value={d.situacao} onChange={e => set('situacao', e.target.value as Situacao)}><option>Ativo</option><option>Afastado</option><option>Desligado</option></select></Field>
+    </fieldset>
+    <fieldset className="space-y-3 border-t pt-4">
+      <legend className="px-1 text-sm font-semibold">Outras informações</legend>
+      {d.extras.map((campo, indice) => <div key={indice} className="flex items-end gap-2">
+        <Field id={`extra-label-${indice}`} label="Campo"><Input id={`extra-label-${indice}`} maxLength={100} value={campo.rotulo} onChange={e => set('extras', d.extras.map((c, i) => i === indice ? { ...c, rotulo: e.target.value } : c))} /></Field>
+        <Field id={`extra-value-${indice}`} label="Conteúdo"><Input id={`extra-value-${indice}`} maxLength={2000} value={campo.valor} onChange={e => set('extras', d.extras.map((c, i) => i === indice ? { ...c, valor: e.target.value } : c))} /></Field>
+        <Button type="button" size="icon" variant="outline" aria-label={`Remover campo ${indice + 1}`} onClick={() => set('extras', d.extras.filter((_, i) => i !== indice))}><Trash2 className="h-4 w-4" /></Button>
+      </div>)}
+      <Button type="button" variant="outline" size="sm" disabled={d.extras.length >= 30} onClick={() => set('extras', [...d.extras, { rotulo: '', valor: '' }])}><Plus className="h-4 w-4" />Adicionar campo</Button>
+      <Field id="member-notes" label="Observações internas"><Textarea id="member-notes" rows={3} maxLength={10000} value={d.observacoes} onChange={e => set('observacoes', e.target.value)} /></Field>
+    </fieldset>
+    <div className="flex justify-end border-t pt-4"><Button type="submit" disabled={busy}><Save className="h-4 w-4" />{busy ? 'Aguarde…' : inicial ? 'Salvar alterações' : 'Salvar cadastro'}</Button></div>
+  </form>;
 }
 
 function Field({ id, label, className, children }: { id: string; label: string; className?: string; children: ReactNode }) {

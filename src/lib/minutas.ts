@@ -55,7 +55,7 @@ const v = (texto: string) => texto.trim() || '________________________________';
 const assinatura = (nome: string, funcao: string) => `________________________________\n${v(nome).toUpperCase()}\n${v(funcao)}`;
 const extras = (campos: CampoExtra[]) => campos.filter(c => c.rotulo.trim() || c.valor.trim()).map(c => `${v(c.rotulo)}: ${v(c.valor)}`).join('\n');
 
-export type MinutaFisica = { titulo: string; conteudo: string; data: string; espacamento?: number; alinhamento?: 'justify' | 'left' };
+export type MinutaFisica = { titulo: string; conteudo: string; data: string; espacamento?: number; alinhamento?: 'justify' | 'left'; somenteTitulo?: boolean };
 
 export function montarMinuta(tipo: TipoMinuta, d: DadosMinuta): MinutaFisica {
   const identificacao = `Nome/Razão social: ${v(d.nome)}\nCPF/CNPJ: ${v(d.documento)}${d.rg.trim() ? `\nRG: ${d.rg.trim()}` : ''}\nFunção/Atividade: ${v(d.funcao)}\nUnidade: ${v(d.unidade)}`;
