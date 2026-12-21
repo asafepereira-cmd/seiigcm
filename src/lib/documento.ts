@@ -33,6 +33,7 @@ export type Documento = {
   ano: number;
   sigla: string;
   identificacaoAlinhamento?: AlinhamentoIdentificacao;
+  dataTexto?: string;
   dataPosicao?: "acimaAssunto" | "final";
   dataNegrito?: boolean;
   dataAlinhamento?: AlinhamentoIdentificacao;
@@ -142,5 +143,5 @@ export function siglaSetor(setor: string) {
 }
 
 export function formatoDataDocumento(doc: Documento) {
-  return { posicao: doc.dataPosicao ?? (doc.tipo === "Edital" ? "final" : "acimaAssunto"), negrito: doc.dataNegrito ?? true, alinhamento: doc.dataAlinhamento ?? "right", texto: `${doc.cidade} - ${dataExtenso(doc.data)}`, separada: doc.tipo !== "Portaria" };
+  return { posicao: doc.dataPosicao ?? (doc.tipo === "Edital" ? "final" : "acimaAssunto"), negrito: doc.dataNegrito ?? true, alinhamento: doc.dataAlinhamento ?? "right", texto: doc.dataTexto ?? `${doc.cidade} - ${dataExtenso(doc.data)}`, separada: doc.tipo !== "Portaria" };
 }

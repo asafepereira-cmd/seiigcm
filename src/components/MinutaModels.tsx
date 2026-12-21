@@ -116,7 +116,7 @@ function ModelStudio({ inicial, onClose, onSaved }: { inicial: Rascunho; onClose
         </fieldset>
         <fieldset className="space-y-2 border-t pt-4">
           <legend className="px-1 text-sm font-semibold">Campos do formulário</legend>
-          {m.campos.map((c, i) => <div key={i} className="grid grid-cols-[minmax(0,1fr)_8rem_auto] items-end gap-2">
+          {m.campos.map((c, i) => <div key={i} className="grid grid-cols-[minmax(0,1fr)_6rem_auto] items-end gap-2 sm:grid-cols-[minmax(0,1fr)_8rem_auto]">
             <div className="min-w-0 space-y-1"><Label htmlFor={`campo-rotulo-${i}`} className="text-xs">Nome do campo</Label><Input id={`campo-rotulo-${i}`} maxLength={100} value={c.rotulo} onChange={e => renomearCampo(i, e.target.value)} /></div>
             <div className="space-y-1"><Label htmlFor={`campo-tipo-${i}`} className="text-xs">Tipo</Label><select id={`campo-tipo-${i}`} className={selectClass} value={c.tipo} onChange={e => setM({ ...m, campos: m.campos.map((x, j) => j === i ? { ...x, tipo: e.target.value as TipoCampoModelo } : x) })}>{TIPOS_CAMPO_MODELO.map(t => <option key={t} value={t}>{ROTULOS_TIPO_CAMPO[t]}</option>)}</select></div>
             <Button type="button" size="icon" variant="outline" aria-label={`Remover campo ${i + 1}`} onClick={() => setM({ ...m, campos: m.campos.filter((_, j) => j !== i) })}><Trash2 className="h-4 w-4" /></Button>

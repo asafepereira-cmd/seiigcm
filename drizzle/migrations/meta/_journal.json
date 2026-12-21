@@ -309,6 +309,13 @@
       "when": 1797314910664,
       "tag": "0043_gestao_seii_pessoas_modelos",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1797823599900,
+      "tag": "0044_trancar_documentos_concluidos",
+      "breakpoints": true
     }
   ]
 }

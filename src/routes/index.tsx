@@ -6,21 +6,20 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useRequireSession } from "@/hooks/use-session";
 import { AppHeader } from "@/components/AppHeader";
+import { DocumentCanvas } from "@/components/DocumentCanvas";
 import { DocumentPreview } from "@/components/DocumentPreview";
 import { ProcessTree } from '@/components/ProcessTree';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { signAuthorDocument } from '@/lib/assinatura.functions';
 import { corrigirNome } from '@/lib/document-identity';
-import { RichTextEditor } from "@/components/RichTextEditor";
 import { UnitTemplates } from '@/components/UnitTemplates';
 import { tipoLivre } from '@/lib/document-models';
-import { documentoSemDestinatario, usaIdentificacaoLivre, textoIdentificacao, identificacaoDestinatario, alinhamentoIdentificacao, formatoDataDocumento, assinantesFisicos } from '@/lib/documento';
+import { usaIdentificacaoLivre, identificacaoDestinatario, alinhamentoIdentificacao } from '@/lib/documento';
 import { prepararFoto } from "@/lib/document-photo";
 import { richParagraphs } from "@/lib/rich-text";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { useServerFn } from "@tanstack/react-start";
 import { destinatarios, signatariosDocumento, unidadesDestinoDocumento } from "@/lib/setor.functions";
 import { notificarSignatariosDocumento } from "@/lib/email-notificacao.functions";
@@ -29,7 +28,6 @@ import { podeExportar } from "@/lib/sector";
 import { reviewWithAI } from "@/lib/server.functions";
 import { gerarPDF } from "@/lib/pdf";
 import { carregarExtras } from "@/lib/assinaturas-eletronicas";
-import { podeEditarDocumento } from "@/lib/document-access";
 import { proximoNumeroDocumento } from "@/lib/document-numbering";
 import { modeloGravacao, type Documento, type Participante } from "@/lib/documento";
 import { listarUnidadesEmissao } from '@/lib/emissao.functions';
@@ -39,7 +37,7 @@ export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "Novo documento — SEII GCM" },
-      { name: "description", content: "Preencha os campos e gere o ofício em PDF no padrão do CEM XXXIII, com revisão por IA." },
+      { name: "description", content: "Edite documentos diretamente na folha A4 do SEII, com identificação automática e controles de formatação." },
       { property: "og:title", content: "Novo documento — SEII GCM" },
       { property: "og:description", content: "Gere ofícios em PDF no padrão do CEM XXXIII." },
       { property: "og:type", content: "website" },
@@ -64,6 +62,8 @@ function Editor() {
   const { ready, session, isAdmin } = useRequireSession();
   const { id, processo } = Route.useSearch();
   const navigate = useNavigate();
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  const [toolbarHost, setToolbarHost] = useState<HTMLDivElement | null>(null);
   const [doc, setDoc] = useState<Documento | null>(null);
   const [unidades, setUnidades] = useState<Awaited<ReturnType<typeof listarUnidadesEmissao>>['unidades']>([]);
   const [unidadeId, setUnidadeId] = useState('');
@@ -146,7 +146,7 @@ function Editor() {
         if (id) {
           const { data } = await supabase.from('documentos').select('dados,criado_por,status,analise_admin,processo_id,versao,unidade_id').eq('id', id).single();
           if (cancelled) return;
-          if (!data || !podeEditarDocumento(isAdmin, session?.user.id ?? '', data)) {
+          if (!data || (!isAdmin && data.criado_por !== session?.user.id)) {
             toast.error('Este documento não está disponível para edição.');
             navigate({ to: '/historico' });
             return;
@@ -186,6 +186,7 @@ function Editor() {
 
   if (!ready || !doc) return null;
   const set = <K extends keyof Documento>(k: K, v: Documento[K]) => setDoc({ ...doc, [k]: v });
+  const locked = documentStatus === 'assinado';
   const full: Documento = { ...doc, lista: textoParaLista(listaTexto) };
 
   async function revisar() {
@@ -206,6 +207,7 @@ function Editor() {
   }
 
   async function salvar() {
+    if (locked) { toast.error('Documento concluído: edição bloqueada.'); return; }
     if (!session?.user.id) { toast.error('Entre novamente para salvar.'); return; }
     if (!docId && !full.unidade_id) { toast.error('Selecione a unidade de origem.'); return; }
     if (!precisaSalvar(full, savedSnapshot, docId)) return docId;
@@ -310,32 +312,19 @@ function Editor() {
     setDoc(current => current ? { ...current, unidadeDestinoId: value, identificacao: unidade ? identificacaoDestinatario(unidade.nome) : '', identificacaoFormatada: undefined, para: '', de: '' } : current);
   }
   return (
-    <div className="min-h-screen">
+    <div className="flex h-dvh flex-col overflow-hidden">
       <AppHeader />
-      <main className={`mx-auto grid max-w-7xl gap-6 px-4 py-6 ${activeProcess ? 'lg:grid-cols-[230px_minmax(0,1fr)_minmax(0,1fr)]' : 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]'}`}>
-        {activeProcess && <aside className="min-w-0 rounded-md bg-card p-3 lg:sticky lg:top-20 lg:self-start"><ProcessTree title={doc.processo ? `PROCESSO INTERNO ${String(doc.processo.numero).padStart(3,'0')}/${doc.processo.ano}` : 'Documentos do processo'} documents={treeDocs} selected={docId} onSelect={selectedId => {
-          if (JSON.stringify(full) !== savedSnapshot && !confirm('Sair sem salvar as alterações?')) return;
-          navigate({to:'/',search:{id:selectedId}});
-        }}/><Button variant="outline" size="sm" className="mt-3 w-full" onClick={() => navigate({to:'/processos'})}>Ver processo</Button></aside>}
-        <section className="space-y-5">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="mr-auto text-2xl font-bold text-foreground">{docId ? "Editar documento" : "Novo documento"}</h1>
-            {docId && (
-              <Button variant="outline" size="sm" onClick={() => navigate({ to: "/", search: {} })}>
-                <FilePlus2 className="h-4 w-4" /> Novo
-              </Button>
-            )}
-          </div>
-
-          <div role="toolbar" aria-label="Ações do documento" className="sticky top-0 z-10 flex flex-wrap gap-2 rounded-md border bg-card p-2">
-            <Button size="icon" variant="outline" aria-label="Salvar documento" title="Salvar documento" disabled={saving || signing || sending} onClick={salvar}><Save className="size-4" /></Button>
-            {doc.assinaturaModo !== 'fisica' && <Button size="icon" aria-label={authorSigned && !precisaSalvar(full,savedSnapshot,docId) ? 'Assinado pelo emissor' : 'Assinar documento'} title={authorSigned && !precisaSalvar(full,savedSnapshot,docId) ? 'Assinado pelo emissor' : 'Assinar documento'} disabled={saving || signing || sending || (authorSigned && !precisaSalvar(full,savedSnapshot,docId))} onClick={() => {setConsent(false);setPassword('');setSignOpen(true);}}><PenLine className="size-4" /></Button>}
-            {doc.assinaturaModo !== 'fisica' && <Button size="icon" variant="outline" aria-label="Encaminhar assinaturas" title="Encaminhar assinaturas" onClick={()=>forwardingRef.current?.scrollIntoView({behavior:'smooth',block:'center'})}><Send className="size-4" /></Button>}
+      <main className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col gap-2 px-2 py-2 sm:px-4">
+        <div className="flex shrink-0 items-center gap-2"><h1 className="mr-auto text-base font-bold">{docId ? 'Editar documento' : 'Novo documento'}</h1>{!locked && <Button size="sm" variant="outline" onClick={() => setOptionsOpen(true)}>Opções do documento</Button>}{docId && <Button size="icon" variant="outline" aria-label="Novo documento" onClick={() => navigate({ to: '/', search: {} })}><FilePlus2 className="size-4" /></Button>}</div>
+          <div role="toolbar" aria-label="Ações do documento" className="flex shrink-0 flex-wrap gap-2 rounded-md border bg-card p-2">
+            <Button size="icon" variant="outline" aria-label="Salvar documento" title="Salvar documento" disabled={locked || saving || signing || sending} onClick={salvar}><Save className="size-4" /></Button>
+            {!locked && doc.assinaturaModo !== 'fisica' && <Button size="icon" aria-label={authorSigned && !precisaSalvar(full,savedSnapshot,docId) ? 'Assinado pelo emissor' : 'Assinar documento'} title={authorSigned && !precisaSalvar(full,savedSnapshot,docId) ? 'Assinado pelo emissor' : 'Assinar documento'} disabled={saving || signing || sending || (authorSigned && !precisaSalvar(full,savedSnapshot,docId))} onClick={() => {setConsent(false);setPassword('');setSignOpen(true);}}><PenLine className="size-4" /></Button>}
+            {!locked && doc.assinaturaModo !== 'fisica' && <Button size="icon" variant="outline" aria-label="Encaminhar assinaturas" title="Encaminhar assinaturas" onClick={()=>setOptionsOpen(true)}><Send className="size-4" /></Button>}
             <Button size="icon" variant="outline" aria-label="Baixar PDF" title={generating?'Gerando PDF…':'Baixar PDF'} disabled={generating || saving || signing || sending || uploading || (doc.assinaturaModo !== 'fisica' && !podeExportar(panelType,documentStatus))} onClick={baixarPDF}><Download className="size-4" /></Button>
           </div>
 
-          <Group title="Identificação">
-            <div className="grid gap-3 sm:grid-cols-2">
+          {locked ? <p role="status" className="shrink-0 rounded-md border bg-card p-3 text-sm">Documento trancado — todas as assinaturas concluídas. Somente visualização e exportação.</p> : <div className="shrink-0 rounded-md border bg-card p-2">
+            <div className="grid gap-2 grid-cols-2 lg:grid-cols-3">
               <F label="Tipo de documento">
                 <select disabled={!!docId || saving} aria-label="Tipo do documento" className="h-9 w-full rounded-md border border-input bg-card px-2 text-sm" value={doc.tipo} onChange={e => void alterarTipo(e.target.value)}>
                   {CATALOGO_TIPOS.map(g => {
@@ -365,35 +354,14 @@ function Editor() {
                 {([{ value: 'left', label: 'Alinhar identificação à esquerda', icon: AlignLeft }, { value: 'center', label: 'Centralizar identificação', icon: AlignCenter }, { value: 'right', label: 'Alinhar identificação à direita', icon: AlignRight }] as const).map(opcao => <Button key={opcao.value} type="button" size="icon" variant={alinhamentoIdentificacao(doc) === opcao.value ? 'default' : 'outline'} aria-label={opcao.label} title={opcao.label} aria-pressed={alinhamentoIdentificacao(doc) === opcao.value} onClick={() => set('identificacaoAlinhamento', opcao.value)}><opcao.icon className="size-4" /></Button>)}
               </div>
             </F>
-            {doc.tipo !== 'Portaria' && <F label="Formatação da data">
-              <div className="grid gap-2 sm:grid-cols-2">
-                <select aria-label="Posição da data" className="h-9 rounded-md border bg-card px-2 text-sm" value={formatoDataDocumento(doc).posicao} onChange={e => set('dataPosicao', e.target.value === 'final' ? 'final' : 'acimaAssunto')}><option value="acimaAssunto">Acima do destinatário</option><option value="final">Abaixo do texto final</option></select>
-                <select aria-label="Alinhamento da data" className="h-9 rounded-md border bg-card px-2 text-sm" value={formatoDataDocumento(doc).alinhamento} onChange={e => set('dataAlinhamento', e.target.value as 'left' | 'center' | 'right')}><option value="left">Esquerda</option><option value="center">Centro</option><option value="right">Direita</option></select>
-              </div>
-              <label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={formatoDataDocumento(doc).negrito} onChange={e => set('dataNegrito', e.target.checked)} />Data em negrito</label>
-            </F>}
-            {usaIdentificacaoLivre(doc.tipo) && <>
-              {doc.unidadeDestinoId && <F label="Colaborador destinatário (opcional)"><select aria-label="Colaborador destinatário" className="h-9 w-full rounded-md border border-input bg-card px-2 text-sm" defaultValue="" key={doc.unidadeDestinoId} onChange={e => {
-                const recipient = recipients.find(item => item.id === e.target.value && item.unidade?.id === doc.unidadeDestinoId);
-                const unidade = unidadesDestino.find(item => item.id === doc.unidadeDestinoId);
-                setDoc(current => current ? { ...current, identificacao: recipient ? identificacaoDestinatario(recipient.nomeCompleto, recipient.funcao) : unidade ? identificacaoDestinatario(unidade.nome) : '', identificacaoFormatada: undefined } : current);
-              }}><option value="">Dirigir à unidade</option>{recipients.filter(item => item.unidade?.id === doc.unidadeDestinoId).map(item => <option key={item.id} value={item.id}>{item.nomeCompleto}{item.funcao ? ` — ${item.funcao}` : ''}</option>)}</select></F>}
-              <F label="Identificação do destinatário"><RichTextEditor basic text={textoIdentificacao(doc)} content={doc.identificacaoFormatada} onChange={(identificacao, identificacaoFormatada) => setDoc(current => current ? { ...current, identificacao, identificacaoFormatada } : current)} /></F>
-            </>}
-          </Group>
-
-          {!documentoSemDestinatario(doc.tipo) && !usaIdentificacaoLivre(doc.tipo) && <Group title="Destinatário">
-            <F label="Para"><Input value={doc.para} onChange={(e) => set("para", e.target.value)} /></F>
-            <F label="De"><Input value={doc.de} onChange={(e) => set("de", e.target.value)} /></F>
-          </Group>}
-
+          </div>}
+          <div ref={setToolbarHost} className="shrink-0 overflow-x-auto rounded-md bg-card text-card-foreground" />
+          <DocumentCanvas><DocumentPreview doc={full} {...(!locked ? { onChange: setDoc } : {})} toolbarHost={toolbarHost} /></DocumentCanvas>
+      </main>
+      <Dialog open={optionsOpen} onOpenChange={setOptionsOpen}><DialogContent className="max-w-2xl"><DialogHeader><DialogTitle>Opções do documento</DialogTitle></DialogHeader>
+          {activeProcess && <ProcessTree title="Documentos do processo" documents={treeDocs} selected={docId} onSelect={selectedId => { if (JSON.stringify(full) !== savedSnapshot && !confirm('Sair sem salvar as alterações?')) return; navigate({ to: '/', search: { id: selectedId } }); }} />}
           <Group title="Conteúdo">
             <UnitTemplates doc={full} onApply={model => { setDoc(model); setListaTexto(listaParaTexto(model.lista)); }} />
-            <F label={doc.tipo === 'Edital' ? 'Tema do edital' : tipoLivre(doc.tipo) ? 'Título (opcional)' : 'Assunto (opcional)'}><Textarea aria-label={doc.tipo === 'Edital' ? 'Tema do edital' : tipoLivre(doc.tipo) ? 'Título (opcional)' : 'Assunto (opcional)'} rows={2} value={doc.assunto} onChange={(e) => set("assunto", e.target.value)} /></F>
-            {!tipoLivre(doc.tipo) && <F label="Vocativo"><Input value={doc.vocativo} onChange={(e) => set("vocativo", e.target.value)} /></F>}
-            <F label="Texto (separe parágrafos com uma linha em branco)">
-                <RichTextEditor text={doc.corpo} content={doc.corpoFormatado} onChange={(corpo, corpoFormatado) => setDoc((current) => current ? { ...current, corpo, corpoFormatado } : current)} />
-            </F>
             {(["fotos", "anexos"] as const).map((campo) => (
               <div key={campo} className="space-y-2">
                 <Label className="text-xs">{campo === "fotos" ? "Fotos no texto" : "Anexos (imagens ao final do documento)"}</Label>
@@ -420,10 +388,6 @@ function Editor() {
             </div>
           </Group>
 
-          {!tipoLivre(doc.tipo) && <Group title="Encerramento">
-            <F label="Fecho"><Textarea rows={2} value={doc.fecho} onChange={(e) => set("fecho", e.target.value)} /></F>
-          </Group>}
-
           {<Group title="Encaminhar assinaturas" groupRef={forwardingRef}>
             {selectedRecipients.map(p=><div className="flex items-center gap-2" key={p.id}><span className="mr-auto font-semibold">{p.nome}</span><Button size="icon" variant="ghost" aria-label={`Remover ${p.nome}`} onClick={()=>setSelectedRecipients(current=>current.filter(r=>r.id!==p.id))}><X className="h-4 w-4"/></Button></div>)}
             <Input aria-label="Destinatário do documento" placeholder="Pesquisar setor ou pessoa" value={recipientSearch} onChange={e=>{setRecipientSearch(e.target.value);setRecipientId('');}}/>
@@ -432,13 +396,7 @@ function Editor() {
             <F label="Finalidade da assinatura"><select aria-label="Finalidade da assinatura" className="h-9 w-full rounded-md border bg-card px-2" value={purpose} onChange={e=>setPurpose(e.target.value==='ciencia'?'ciencia':'deferimento')}><option value="deferimento">Deferimento</option><option value="ciencia">Somente ciência</option></select></F>
             <Button disabled={(!recipientId&&!selectedRecipients.length)||sending||saving||signing||(!requestSignatures&&selectedRecipients.some(r=>r.externo))} onClick={()=>encaminhar(requestSignatures)}><Send className="size-4"/>{sending?'Enviando…':requestSignatures?'Enviar para signatários':'Enviar documento'}</Button>
           </Group>}
-        </section>
-
-        <aside className="lg:sticky lg:top-20 lg:self-start">
-          <p className="mb-2 text-xs font-medium uppercase tracking-wider text-foreground">Pré-visualização</p>
-          <DocumentPreview doc={full} />
-        </aside>
-      </main>
+      </DialogContent></Dialog>
       <Dialog open={signOpen} onOpenChange={open => { if (!signing) {setSignOpen(open);setPassword('');} }}>
         <DialogContent><DialogHeader><DialogTitle>Assinar documento</DialogTitle></DialogHeader>
           <form className="space-y-4" onSubmit={e => {e.preventDefault();void assinarAutor();}}>

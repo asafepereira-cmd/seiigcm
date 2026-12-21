@@ -209,3 +209,7 @@
 @layer base {
   .bg-card, .bg-paper { color: var(--card-foreground); }
 }
+
+.document-editor-sheet { min-height: 1123px; aspect-ratio: auto; overflow: visible; font-size: 12pt; padding: 48px; }
+.document-editor-sheet .document-body-text { font-family: "Times New Roman", serif; font-size: inherit; }
+.document-editor-sheet textarea { font: inherit; color: inherit; line-height: inherit; text-align: inherit; }
