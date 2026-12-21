@@ -12,7 +12,7 @@ export const Route = createFileRoute('/api/public/hubstudio/login')({
     handlers: {
       POST: async ({ request }) => {
         const esperada = process.env['HUBSTUDIO_INTEGRATION_KEY'];
-        if (!esperada) return Response.json({ ok: false, erro: 'integracao_nao_configurada' }, { status: 503, headers: semCache });
+        if (!esperada) return Response.json({ ok: false, erro: 'integracao_nao_configurada' }, { status: 401, headers: semCache });
         if (!(await chaveIntegracaoConfere(request.headers.get('x-hubstudio-key'), esperada))) {
           return Response.json({ ok: false, erro: 'nao_autorizado' }, { status: 401, headers: semCache });
         }
