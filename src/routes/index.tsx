@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useRequireSession } from "@/hooks/use-session";
 import { AppHeader } from "@/components/AppHeader";
 import { DocumentCanvas } from "@/components/DocumentCanvas";
+import { RichTextEditor } from "@/components/RichTextEditor";
 import { DocumentPreview } from "@/components/DocumentPreview";
 import { ProcessTree } from '@/components/ProcessTree';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -14,7 +15,7 @@ import { signAuthorDocument } from '@/lib/assinatura.functions';
 import { corrigirNome } from '@/lib/document-identity';
 import { UnitTemplates } from '@/components/UnitTemplates';
 import { tipoLivre } from '@/lib/document-models';
-import { usaIdentificacaoLivre, identificacaoDestinatario, alinhamentoIdentificacao } from '@/lib/documento';
+import { usaIdentificacaoLivre, identificacaoDestinatario, alinhamentoIdentificacao, textoIdentificacao, formatoDataDocumento, documentoSemDestinatario } from '@/lib/documento';
 import { prepararFoto } from "@/lib/document-photo";
 import { richParagraphs } from "@/lib/rich-text";
 import { Button } from "@/components/ui/button";
@@ -63,6 +64,7 @@ function Editor() {
   const { id, processo } = Route.useSearch();
   const navigate = useNavigate();
   const [optionsOpen, setOptionsOpen] = useState(false);
+  const [modoEdicao, setModoEdicao] = useState<'seii' | 'word'>('word');
   const [toolbarHost, setToolbarHost] = useState<HTMLDivElement | null>(null);
   const [doc, setDoc] = useState<Documento | null>(null);
   const [unidades, setUnidades] = useState<Awaited<ReturnType<typeof listarUnidadesEmissao>>['unidades']>([]);
@@ -312,7 +314,7 @@ function Editor() {
     setDoc(current => current ? { ...current, unidadeDestinoId: value, identificacao: unidade ? identificacaoDestinatario(unidade.nome) : '', identificacaoFormatada: undefined, para: '', de: '' } : current);
   }
   return (
-    <div className="flex min-h-dvh flex-col sm:h-dvh sm:overflow-hidden">
+    <div className={`flex min-h-dvh flex-col ${modoEdicao === 'word' ? 'sm:h-dvh sm:overflow-hidden' : ''}`}>
       <AppHeader />
       <main className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col gap-2 px-2 py-2 sm:px-4">
         <div className="flex shrink-0 items-center gap-2"><h1 className="mr-auto text-base font-bold">{docId ? 'Editar documento' : 'Novo documento'}</h1>{!locked && <Button size="sm" variant="outline" onClick={() => setOptionsOpen(true)}>Opções do documento</Button>}{docId && <Button size="icon" variant="outline" aria-label="Novo documento" onClick={() => navigate({ to: '/', search: {} })}><FilePlus2 className="size-4" /></Button>}</div>
@@ -325,6 +327,12 @@ function Editor() {
 
           {locked ? <p role="status" className="shrink-0 rounded-md border bg-card p-3 text-sm">Documento trancado — todas as assinaturas concluídas. Somente visualização e exportação.</p> : <div className="shrink-0 rounded-md border bg-card p-2">
             <div className="grid gap-2 grid-cols-2 lg:grid-cols-3">
+              <F label="Modo de edição">
+                <select aria-label="Modo de edição" className="h-9 w-full rounded-md border border-input bg-card px-2 text-sm" value={modoEdicao} onChange={e => setModoEdicao(e.target.value === 'seii' ? 'seii' : 'word')}>
+                  <option value="seii">Edição SEII</option>
+                  <option value="word">Edição WORD</option>
+                </select>
+              </F>
               <F label="Tipo de documento">
                 <select disabled={!!docId || saving} aria-label="Tipo do documento" className="h-9 w-full rounded-md border border-input bg-card px-2 text-sm" value={doc.tipo} onChange={e => void alterarTipo(e.target.value)}>
                   {CATALOGO_TIPOS.map(g => {
@@ -355,8 +363,24 @@ function Editor() {
               </div>
             </F>
           </div>}
-          <div ref={setToolbarHost} className="shrink-0 overflow-x-auto rounded-md bg-card text-card-foreground" />
-          <DocumentCanvas><DocumentPreview doc={full} {...(!locked ? { onChange: setDoc } : {})} toolbarHost={toolbarHost} /></DocumentCanvas>
+          {modoEdicao === 'seii' && !locked ? <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+            <section aria-label="Formulário de edição SEII" className="min-w-0 space-y-4 rounded-md border bg-card p-4 text-card-foreground">
+              <h2 className="font-semibold">Conteúdo do documento</h2>
+              {usaIdentificacaoLivre(doc.tipo) ? <F label="Destinatário"><RichTextEditor basic text={textoIdentificacao(doc)} content={doc.identificacaoFormatada} onChange={(identificacao, identificacaoFormatada) => setDoc(current => current ? { ...current, identificacao, identificacaoFormatada } : current)} /></F> : !documentoSemDestinatario(doc.tipo) && <>
+                <F label="Destinatário"><Input aria-label="Destinatário" value={doc.para} onChange={e => set('para', e.target.value)} /></F>
+                <F label="Remetente"><Input aria-label="Remetente" value={doc.de} onChange={e => set('de', e.target.value)} /></F>
+              </>}
+              <F label="Assunto (opcional)"><Input aria-label="Assunto" value={doc.assunto} onChange={e => set('assunto', e.target.value)} /></F>
+              {!documentoSemDestinatario(doc.tipo) && <F label="Vocativo"><Input aria-label="Vocativo" value={doc.vocativo} onChange={e => set('vocativo', e.target.value)} /></F>}
+              <F label="Texto principal"><RichTextEditor text={doc.corpo} content={doc.corpoFormatado} onChange={(corpo, corpoFormatado) => setDoc(current => current ? { ...current, corpo, corpoFormatado } : current)} /></F>
+              <F label="Fecho"><Input aria-label="Fecho" value={doc.fecho} onChange={e => set('fecho', e.target.value)} /></F>
+              {doc.tipo !== 'Portaria' && <F label="Data no documento"><Input aria-label="Data no documento" value={formatoDataDocumento(doc).texto} onChange={e => set('dataTexto', e.target.value)} /></F>}
+            </section>
+            <div className="min-w-0"><DocumentPreview doc={full} /></div>
+          </div> : <>
+            <div ref={setToolbarHost} className="shrink-0 overflow-x-auto rounded-md bg-card text-card-foreground" />
+            <DocumentCanvas><DocumentPreview doc={full} {...(!locked ? { onChange: setDoc } : {})} toolbarHost={toolbarHost} /></DocumentCanvas>
+          </>}
       </main>
       <Dialog open={optionsOpen} onOpenChange={setOptionsOpen}><DialogContent className="max-w-2xl"><DialogHeader><DialogTitle>Opções do documento</DialogTitle></DialogHeader>
           {activeProcess && <ProcessTree title="Documentos do processo" documents={treeDocs} selected={docId} onSelect={selectedId => { if (JSON.stringify(full) !== savedSnapshot && !confirm('Sair sem salvar as alterações?')) return; navigate({ to: '/', search: { id: selectedId } }); }} />}
