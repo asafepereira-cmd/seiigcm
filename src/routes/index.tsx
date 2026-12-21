@@ -312,7 +312,7 @@ function Editor() {
     setDoc(current => current ? { ...current, unidadeDestinoId: value, identificacao: unidade ? identificacaoDestinatario(unidade.nome) : '', identificacaoFormatada: undefined, para: '', de: '' } : current);
   }
   return (
-    <div className="flex h-dvh flex-col overflow-hidden">
+    <div className="flex min-h-dvh flex-col sm:h-dvh sm:overflow-hidden">
       <AppHeader />
       <main className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col gap-2 px-2 py-2 sm:px-4">
         <div className="flex shrink-0 items-center gap-2"><h1 className="mr-auto text-base font-bold">{docId ? 'Editar documento' : 'Novo documento'}</h1>{!locked && <Button size="sm" variant="outline" onClick={() => setOptionsOpen(true)}>Opções do documento</Button>}{docId && <Button size="icon" variant="outline" aria-label="Novo documento" onClick={() => navigate({ to: '/', search: {} })}><FilePlus2 className="size-4" /></Button>}</div>

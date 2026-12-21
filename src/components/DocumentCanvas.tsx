@@ -59,7 +59,7 @@ export function DocumentCanvas({ children }: { children: ReactNode }) {
     el.addEventListener('touchend', end);
     return () => { observer.disconnect(); el.removeEventListener('wheel', wheel); el.removeEventListener('touchstart', pinch); el.removeEventListener('touchmove', pinch); el.removeEventListener('touchend', end); };
   }, [change, fit]);
-  return <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-md border bg-muted">
+  return <div className="flex h-[72svh] min-h-96 flex-none flex-col overflow-hidden sm:h-auto sm:min-h-0 sm:flex-1 rounded-md border bg-muted">
     <div className="flex shrink-0 items-center justify-end gap-2 border-b bg-card px-2 py-1" role="toolbar" aria-label="Zoom da folha">
       <Button size="icon" variant="ghost" aria-label="Diminuir zoom" onClick={() => change(zoomRef.current / 1.15)}><Minus className="size-4" /></Button>
       <output className="w-12 text-center text-xs" aria-label="Zoom atual">{Math.round(zoom * 100)}%</output>

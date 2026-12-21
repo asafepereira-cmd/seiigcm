@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { BubbleMenu } from "@tiptap/react/menus";
-import { Extension, Node, mergeAttributes } from '@tiptap/core';
+import { Extension, Node, mergeAttributes, type Editor } from '@tiptap/core';
 import TextAlign from '@tiptap/extension-text-align';
 import { TextStyle, FontSize } from '@tiptap/extension-text-style';
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
@@ -21,9 +21,9 @@ const LineIndent = Node.create({ name: 'lineIndent', group: 'inline', inline: tr
   renderHTML({ HTMLAttributes }) { return ['span', mergeAttributes({ 'data-line-indent': '' }, HTMLAttributes)]; } });
 const LineSpacing = Extension.create({ name: 'paragraphLineSpacing', addGlobalAttributes() { return [{ types: ['paragraph'], attributes: { lineSpacing: { default: 1.26, parseHTML: element => espacamentoTexto(element.style.lineHeight), renderHTML: attributes => ({ style: `line-height:${espacamentoTexto(attributes['lineSpacing'])}` }) } } }]; } });
 
-export function RichTextEditor({ text, content, onChange, basic = false, inline = false, toolbarHost = null }: {
+export function RichTextEditor({ text, content, onChange, basic = false, inline = false, toolbarHost = null, onReady }: {
   text: string; content?: RichNode | undefined; onChange: (text: string, content: RichNode) => void;
-  basic?: boolean; inline?: boolean; toolbarHost?: HTMLElement | null;
+  basic?: boolean; inline?: boolean; toolbarHost?: HTMLElement | null; onReady?: (editor: Editor | null) => void;
 }) {
   const [focused, setFocused] = useState(false);
   const [favorites,setFavorites]=useState<{id:string;nome:string;texto:string}[]>([]);
@@ -51,6 +51,7 @@ export function RichTextEditor({ text, content, onChange, basic = false, inline 
     onBlur: () => setFocused(false),
     onUpdate: ({ editor: current }) => { const json = current.getJSON(); onChange(richToPlain(json as RichNode), json as RichNode); },
   });
+  useEffect(() => { onReady?.(editor); return () => onReady?.(null); }, [editor, onReady]);
   const state = useEditorState({ editor, selector: ({ editor: current }) => ({
     bold: current?.isActive("bold") ?? false, italic: current?.isActive("italic") ?? false,
     underline: current?.isActive("underline") ?? false,

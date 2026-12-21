@@ -118,7 +118,7 @@ export function MemberDirectory() {
       </DialogContent>
     </Dialog>
     <Dialog open={!!form} onOpenChange={open => { if (!open) setForm(null); }}>
-      <DialogContent className="sm:max-w-3xl"><DialogHeader><DialogTitle>{form?.inicial ? 'Editar cadastro' : 'Novo cadastro'}</DialogTitle><DialogDescription>Dados da pessoa, do integrante ou do parceiro.</DialogDescription></DialogHeader>
+      <DialogContent className="bg-card text-card-foreground sm:max-w-3xl"><DialogHeader><DialogTitle>{form?.inicial ? 'Editar cadastro' : 'Novo cadastro'}</DialogTitle><DialogDescription>Dados da pessoa, do integrante ou do parceiro.</DialogDescription></DialogHeader>
         {form && <MemberForm key={form.inicial?.id ?? 'novo'} {...(form.inicial ? { inicial: form.inicial } : {})} onSaved={id => { setForm(null); void carregar(); if (selected) void abrir(id); }} />}
       </DialogContent>
     </Dialog>

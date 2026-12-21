@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { ArrowLeft, Download, Pencil, Plus, Save, Trash2 } from 'lucide-react';
@@ -6,7 +6,8 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
+import type { Editor } from '@tiptap/core';
+import { RichTextEditor } from '@/components/RichTextEditor';
 import { MinutaFisicaPreview } from '@/components/MinutaFisicaPreview';
 import { MotivoDialog, type PedidoMotivo } from '@/components/MotivoDialog';
 import { excluirModeloMinuta, listarModelosMinuta, salvarModeloMinuta } from '@/lib/modelos-minuta.functions';
@@ -62,7 +63,7 @@ function ModelFill({ modelo, onClose }: { modelo: ModeloMinuta; onClose: () => v
       <form className="space-y-3 rounded-lg border bg-card p-4 text-card-foreground" onSubmit={async e => { e.preventDefault(); setBusy(true); try { await gerarMinutaPDF(minuta); toast.success('PDF gerado.'); } catch { toast.error('Não foi possível gerar o PDF.'); } finally { setBusy(false); } }}>
         <h2 className="font-semibold">{modelo.titulo.toUpperCase()}</h2>
         {modelo.campos.map(c => <div key={c.chave} className="space-y-1.5"><Label htmlFor={`campo-${c.chave}`} className="text-xs">{c.rotulo}</Label>
-          {c.tipo === 'textoLongo' ? <Textarea id={`campo-${c.chave}`} rows={3} maxLength={4000} value={valores[c.chave] ?? ''} onChange={e => setValores({ ...valores, [c.chave]: e.target.value })} />
+          {c.tipo === 'textoLongo' ? <textarea className="w-full rounded-md border bg-card p-2 text-card-foreground" id={`campo-${c.chave}`} rows={3} maxLength={4000} value={valores[c.chave] ?? ''} onChange={e => setValores({ ...valores, [c.chave]: e.target.value })} />
             : <Input id={`campo-${c.chave}`} type={c.tipo === 'data' ? 'date' : c.tipo === 'numero' ? 'number' : 'text'} maxLength={500} value={valores[c.chave] ?? ''} onChange={e => setValores({ ...valores, [c.chave]: e.target.value })} />}
         </div>)}
         <div className="space-y-1.5"><Label htmlFor="campo-data-documento" className="text-xs">Data do documento</Label><Input id="campo-data-documento" type="date" required value={data} onChange={e => setData(e.target.value)} /></div>
@@ -76,15 +77,13 @@ function ModelFill({ modelo, onClose }: { modelo: ModeloMinuta; onClose: () => v
 function ModelStudio({ inicial, onClose, onSaved }: { inicial: Rascunho; onClose: () => void; onSaved: () => void }) {
   const [m, setM] = useState<Rascunho>(inicial);
   const [busy, setBusy] = useState(false);
-  const texto = useRef<HTMLTextAreaElement>(null);
+  const texto = useRef<Editor | null>(null);
   const salvar = useServerFn(salvarModeloMinuta);
   const config = (parte: Partial<Rascunho['configuracao']>) => setM(atual => ({ ...atual, configuracao: { ...atual.configuracao, ...parte } }));
 
+  const editorReady = useCallback((editor: Editor | null) => { texto.current = editor; }, []);
   function inserirTag(chave: string) {
-    const area = texto.current; const tag = `{{${chave}}}`;
-    const inicio = area?.selectionStart ?? m.texto.length, fim = area?.selectionEnd ?? m.texto.length;
-    setM(atual => ({ ...atual, texto: atual.texto.slice(0, inicio) + tag + atual.texto.slice(fim) }));
-    requestAnimationFrame(() => { area?.focus(); area?.setSelectionRange(inicio + tag.length, inicio + tag.length); });
+    texto.current?.chain().focus(undefined, { scrollIntoView: false }).insertContent(`{{${chave}}}`).run();
   }
   function renomearCampo(indice: number, rotulo: string) {
     setM(atual => {
@@ -92,7 +91,7 @@ function ModelStudio({ inicial, onClose, onSaved }: { inicial: Rascunho; onClose
       const nova = chaveCampo(rotulo, atual.campos.filter((_, i) => i !== indice).map(c => c.chave), indice);
       const troca = (t: string) => renomearTag(t, campo.chave, nova);
       return { ...atual, texto: troca(atual.texto), campos: atual.campos.map((c, i) => i === indice ? { ...c, rotulo, chave: nova } : c),
-        configuracao: { ...atual.configuracao, assinaturas: atual.configuracao.assinaturas.map(a => ({ nome: troca(a.nome), funcao: troca(a.funcao) })) } };
+        configuracao: { ...atual.configuracao, textoFormatado: atual.configuracao.textoFormatado ? JSON.parse(troca(JSON.stringify(atual.configuracao.textoFormatado))) : undefined, assinaturas: atual.configuracao.assinaturas.map(a => ({ nome: troca(a.nome), funcao: troca(a.funcao) })) } };
     });
   }
   async function persistir() {
@@ -127,11 +126,18 @@ function ModelStudio({ inicial, onClose, onSaved }: { inicial: Rascunho; onClose
           <legend className="px-1 text-sm font-semibold">Texto do documento</legend>
           <p className="text-xs text-muted-foreground">Toque em um campo para colocar a resposta nesse ponto do texto.</p>
           <div className="flex flex-wrap gap-1.5">{m.campos.filter(c => c.rotulo.trim()).map(c => <Button key={c.chave} type="button" size="sm" variant="secondary" className="h-7 text-xs" onClick={() => inserirTag(c.chave)}>+ {c.rotulo}</Button>)}</div>
-          <Textarea ref={texto} aria-label="Texto do modelo" rows={14} maxLength={60000} className="font-mono text-xs" value={m.texto} onChange={e => setM({ ...m, texto: e.target.value })} />
+          <RichTextEditor text={m.texto} content={m.configuracao.textoFormatado} onReady={editorReady} onChange={(text, content) => setM(atual => ({ ...atual, texto: text, configuracao: { ...atual.configuracao, textoFormatado: content } }))} />
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1"><Label htmlFor="modelo-espacamento" className="text-xs">Espaçamento entre linhas</Label><select id="modelo-espacamento" className={selectClass} value={m.configuracao.espacamento} onChange={e => config({ espacamento: Number(e.target.value) })}>{ESPACAMENTOS_MODELO.map(v => <option key={v} value={v}>{v.toLocaleString('pt-BR')}</option>)}</select></div>
-            <div className="space-y-1"><Label htmlFor="modelo-alinhamento" className="text-xs">Alinhamento do texto</Label><select id="modelo-alinhamento" className={selectClass} value={m.configuracao.alinhamento} onChange={e => config({ alinhamento: e.target.value === 'left' ? 'left' : 'justify' })}><option value="justify">Justificado</option><option value="left">À esquerda</option></select></div>
+            <div className="space-y-1"><Label htmlFor="modelo-espacamento" className="text-xs">Espaçamento entre linhas</Label><select id="modelo-espacamento" className={selectClass} value={m.configuracao.espacamento} onChange={e => { const value = Number(e.target.value); config({ espacamento: value }); texto.current?.chain().selectAll().updateAttributes('paragraph', { lineSpacing: value * 1.1 }).run(); }}>{ESPACAMENTOS_MODELO.map(v => <option key={v} value={v}>{v.toLocaleString('pt-BR')}</option>)}</select></div>
+            <div className="space-y-1"><Label htmlFor="modelo-alinhamento" className="text-xs">Alinhamento do texto</Label><select id="modelo-alinhamento" className={selectClass} value={m.configuracao.alinhamento} onChange={e => { const value = e.target.value === 'left' ? 'left' : 'justify'; config({ alinhamento: value }); texto.current?.chain().selectAll().setTextAlign(value).run(); }}><option value="justify">Justificado</option><option value="left">À esquerda</option></select></div>
           </div>
+        </fieldset>
+        <fieldset className="grid gap-3 border-t pt-4 sm:grid-cols-2">
+          <legend className="px-1 text-sm font-semibold">Formatação da data</legend>
+          <div><Label htmlFor="data-formato">Formato</Label><select id="data-formato" className={selectClass} value={m.configuracao.dataFormato ?? 'extenso'} onChange={e => config({ dataFormato: e.target.value === 'numerica' ? 'numerica' : 'extenso' })}><option value="extenso">Por extenso</option><option value="numerica">Dia/mês/ano</option></select></div>
+          <div><Label htmlFor="data-alinhamento">Alinhamento da data</Label><select id="data-alinhamento" className={selectClass} value={m.configuracao.dataAlinhamento ?? 'right'} onChange={e => config({ dataAlinhamento: e.target.value as 'left' | 'center' | 'right' })}><option value="left">À esquerda</option><option value="center">Centro</option><option value="right">À direita</option></select></div>
+          <div><Label htmlFor="data-posicao">Posição da data</Label><select id="data-posicao" className={selectClass} value={m.configuracao.dataPosicao ?? 'inicio'} onChange={e => config({ dataPosicao: e.target.value === 'final' ? 'final' : 'inicio' })}><option value="inicio">Antes do título</option><option value="final">Após o texto</option></select></div>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={m.configuracao.dataNegrito ?? false} onChange={e => config({ dataNegrito: e.target.checked })} />Data em negrito</label>
         </fieldset>
         <fieldset className="space-y-2 border-t pt-4">
           <legend className="px-1 text-sm font-semibold">Linhas de assinatura</legend>

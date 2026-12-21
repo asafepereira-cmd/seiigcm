@@ -1,6 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
+import type { RichNode } from './rich-text';
 import { normalizarCampos, normalizarConfig, TIPOS_CAMPO_MODELO, type ModeloMinuta } from './modelos-minuta';
 
 type AuthContext = { supabase: any; userId: string };
@@ -20,6 +21,11 @@ const modeloSchema = z.object({
   })).max(40),
   texto: z.string().max(60000),
   configuracao: z.object({
+    textoFormatado: z.custom<RichNode>(v => { const node = v as Partial<RichNode> | null; return Boolean(node && typeof node === 'object' && node.type === 'doc' && Array.isArray(node.content) && JSON.stringify(node).length <= 300000); }).optional(),
+    dataFormato: z.enum(['extenso', 'numerica']).optional(),
+    dataAlinhamento: z.enum(['left', 'center', 'right']).optional(),
+    dataNegrito: z.boolean().optional(),
+    dataPosicao: z.enum(['inicio', 'final']).optional(),
     espacamento: z.number().min(1).max(2.5),
     alinhamento: z.enum(['justify', 'left']),
     assinaturas: z.array(z.object({ nome: z.string().trim().max(200), funcao: z.string().trim().max(200) })).max(8),

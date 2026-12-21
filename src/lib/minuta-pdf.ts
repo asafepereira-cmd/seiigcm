@@ -1,4 +1,5 @@
-import { dataExtenso } from './documento';
+import { dataMinuta } from './modelos-minuta';
+import { fontStyle, plainToRich, richBlocks, unirTrechos, wrapRichParagraph, type TextRun } from './rich-text';
 import { GOVERNO_ESTADUAL, LEMA_ESTADUAL } from './document-identity';
 import type { MinutaFisica } from './minutas';
 
@@ -27,25 +28,35 @@ export async function gerarMinutaPDF(minuta: MinutaFisica, salvar = true) {
   const garantir = (altura: number) => { if (y + altura > limite) { pdf.addPage(); cabecalho(); y = 53; } };
   cabecalho();
   pdf.setFont('times', 'normal'); pdf.setFontSize(12);
-  pdf.text(`Boa Vista - ${dataExtenso(minuta.data)}`, 190, y, { align: 'right' }); y += 12;
+  const escreverData = () => { garantir(12); pdf.setFont('times', minuta.dataNegrito ? 'bold' : 'normal'); const align = minuta.dataAlinhamento ?? 'right'; pdf.text(dataMinuta(minuta), align === 'left' ? esquerda : align === 'center' ? centro : 190, y, { align }); y += 12; };
+  if (minuta.dataPosicao !== 'final') escreverData();
   pdf.setFont('times', 'bold');
   pdf.splitTextToSize(minuta.somenteTitulo ? minuta.titulo : `MINUTA PARA ASSINATURA FÍSICA\n${minuta.titulo}`, largura).forEach((linha: string) => { garantir(7); pdf.text(linha, centro, y, { align: 'center' }); y += 6; });
   y += 4;
-  const justificar = (linha: string) => {
-    const palavras = linha.trim().split(/\s+/);
-    if (palavras.length < 2) { pdf.text(linha, esquerda, y); return; }
-    const total = palavras.reduce((soma, palavra) => soma + pdf.getTextWidth(palavra), 0);
-    const espaco = (largura - total) / (palavras.length - 1); let x = esquerda;
-    palavras.forEach(palavra => { pdf.text(palavra, x, y); x += pdf.getTextWidth(palavra) + espaco; });
-  };
-  pdf.setFont('times', 'normal');
-  minuta.conteudo.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean).forEach(paragrafo => {
-    paragrafo.split('\n').forEach(trecho => {
-      const linhas = pdf.splitTextToSize(trecho, largura) as string[];
-      linhas.forEach((linha, indice) => { garantir(alturaLinha); if (indice < linhas.length - 1 && minuta.alinhamento !== 'left') justificar(linha); else pdf.text(linha, esquerda, y); y += alturaLinha; });
-    });
+  const measure = (run: TextRun) => { if (run.indent) return run.indent * 8; pdf.setFont('times', fontStyle(run)); pdf.setFontSize(run.fontSize ?? 12); return pdf.getTextWidth(run.text); };
+  for (const block of richBlocks(minuta.conteudoFormatado ?? plainToRich(minuta.conteudo))) {
+    const left = esquerda + block.indent * 8, width = largura - block.indent * 8;
+    const align = minuta.conteudoFormatado ? block.align : minuta.alinhamento ?? 'justify';
+    for (const line of wrapRichParagraph(block.runs, width, measure)) {
+      const lh = Math.max(12, ...line.runs.map(r => r.fontSize ?? 12)) * 25.4 / 72 * (minuta.conteudoFormatado ? block.lineSpacing : minuta.espacamento ? minuta.espacamento * 1.1 : block.lineSpacing);
+      garantir(lh);
+      const natural = line.runs.reduce((sum, run) => sum + measure(run), 0);
+      const spaces = line.runs.filter(r => r.text === ' ').length;
+      const extra = align === 'justify' && line.justify && spaces ? Math.max(0, (width - natural) / spaces) : 0;
+      let x = align === 'center' ? left + (width - natural) / 2 : align === 'right' ? left + width - natural : left;
+      // Keep names and their literal spaces together; never shrink text to fit.
+      for (const run of extra ? line.runs : unirTrechos(line.runs)) {
+        const w = measure(run);
+        if (run.text) pdf.text(run.text, x, y);
+        if (run.underline) pdf.line(x, y + 0.7, x + w, y + 0.7);
+        x += w + (run.text === ' ' ? extra : 0);
+      }
+      y += lh;
+    }
     y += alturaLinha * 0.6;
-  });
+  }
+  pdf.setFontSize(12);
+  if (minuta.dataPosicao === 'final') escreverData();
   const paginas = pdf.getNumberOfPages();
   for (let pagina = 1; pagina <= paginas; pagina++) {
     pdf.setPage(pagina); pdf.setFont('helvetica', 'normal'); pdf.setFontSize(7);
