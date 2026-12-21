@@ -36,7 +36,7 @@ export function PhysicalSignatureUpload({ documentoId, titulo, open, onClose, on
     <DialogContent>
       <DialogHeader><DialogTitle>Digitalização assinada</DialogTitle></DialogHeader>
       <p className="text-sm font-semibold break-words">{titulo}</p>
-      <p className="text-sm text-muted-foreground">Envie o documento completo após as assinaturas à caneta. O sistema confere integridade, formato, tamanho e hash; isso não comprova a autoria das assinaturas.</p>
+      <p className="text-sm text-muted-foreground">Envie o documento completo após as assinaturas à caneta. O sistema confere integridade, formato, tamanho e hash; isso não comprova a autoria das assinaturas. A validação é feita pela administração do sistema ou da unidade, nunca pelo próprio emissor.</p>
       <Input aria-label="Arquivo da digitalização assinada" type="file" accept="application/pdf,image/jpeg,image/png" disabled={sending} onChange={event => {
         const selected = event.target.files?.[0] ?? null;
         if (selected && selected.size > 15 * 1024 * 1024) { toast.error('O arquivo deve ter no máximo 15 MB.'); event.target.value = ''; return; }

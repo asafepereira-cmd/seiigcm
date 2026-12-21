@@ -1345,6 +1345,10 @@ export type Database = {
         Returns: undefined
       }
       excluir_solicitacao: { Args: { _id: string }; Returns: undefined }
+      gestor_da_unidade: {
+        Args: { _uid: string; _unidade: string }
+        Returns: boolean
+      }
       gestor_unidade_atual: { Args: { _unidade: string }; Returns: boolean }
       has_role: {
         Args: {

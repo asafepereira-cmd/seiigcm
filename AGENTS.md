@@ -13,7 +13,7 @@
 - Internal document process metadata is validated and snapshotted by salvar_documento; the shared identification helper drives PDF and preview. Why: process identity stays consistent across exports and archived versions.
 - Document numbers, dates and hierarchical unit siglas are assigned atomically by salvar_documento per unit, type and year; reediting issued documents archives previous versions. Why: prevent manual identity changes and concurrent numbering collisions.
 - All document types use the unified editor and shared type-and-year numbering helper; legacy terms navigation redirects to Documents. Why: avoid divergent creation workflows.
-- The first shared administrator account uses `createFirstAccount` only when no auth users exist; only authenticated administrators may create manager accounts through server functions, with roles in `user_roles`; the UI never calls signUp. Why: no public registration or client-controlled privileges.
+- The first shared administrator account uses `createFirstAccount` only when no auth users exist plus the `SETUP_TOKEN` secret; only authenticated administrators may create manager accounts through server functions, with roles in `user_roles`; the UI never calls signUp. Why: no public registration or client-controlled privileges.
 - Optional document JSON fields remain backward compatible; shared identification drives edital qualifier/theme/date in PDF and preview. Why: archived documents retain consistent exports.
 - PDF paragraph justification places words using measured widths, leaving each final line natural. Why: single-line jsPDF justification does not reliably expand word spacing.
 - The main-body editor uses Tiptap with optional structured JSON alongside plain body text; shared rich-text helpers drive safe preview spans and styled PDF wrapping. Why: retain selection-level formatting without breaking older documents or sending markup to AI.
@@ -40,3 +40,4 @@
 - Document headers share one preview component and embed the supplied PDF's Bookman subset for the fixed government title. Why: identical typography without platform font dependencies.
 - Editor recovers the latest non-author signer selection through an owner-checked function and skips unchanged saves before dispatch. Why: preserve recipients and current-version author signatures without copying signature validity.
 - Member dossiers and drafts use admin-only RLS and checked server functions. Why: private records.
+- Issuers never approve their own documents: external signers and physical scans need an administrator, checked in SQL.

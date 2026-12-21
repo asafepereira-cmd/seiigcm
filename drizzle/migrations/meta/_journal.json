@@ -316,6 +316,13 @@
       "when": 1797823599900,
       "tag": "0044_trancar_documentos_concluidos",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1797823912164,
+      "tag": "0045_reforco_seguranca_assinaturas",
+      "breakpoints": true
     }
   ]
 }

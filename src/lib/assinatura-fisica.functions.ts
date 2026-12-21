@@ -9,12 +9,18 @@ const arquivoSchema = z.object({
   tamanho: z.number().int().positive().max(15 * 1024 * 1024),
 });
 
+// Só a administração do sistema, ou um administrador da unidade que não seja o emissor, valida a digitalização.
 async function documentoFisico(context: { supabase: any; userId: string }, documentoId: string) {
-  const [{ data: documento, error }, { data: admin }] = await Promise.all([
-    context.supabase.from('documentos').select('id,dados,criado_por,versao,status').eq('id', documentoId).single(),
+  const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+  const { data: documento, error } = await supabaseAdmin.from('documentos').select('id,dados,criado_por,versao,status,unidade_id').eq('id', documentoId).maybeSingle();
+  if (error || !documento) throw new Error('Documento indisponível para esta conta.');
+  const [{ data: admin }, { data: ativa }, { data: gestor }] = await Promise.all([
     context.supabase.rpc('has_role', { _user_id: context.userId, _role: 'admin' }),
+    context.supabase.rpc('conta_ativa', { _uid: context.userId }),
+    documento.unidade_id ? context.supabase.rpc('gestor_unidade_atual', { _unidade: documento.unidade_id }) : Promise.resolve({ data: false }),
   ]);
-  if (error || !documento || (documento.criado_por !== context.userId && !admin)) throw new Error('Documento indisponível para esta conta.');
+  const autorizado = Boolean(ativa) && (Boolean(admin) || (Boolean(gestor) && documento.criado_por !== context.userId));
+  if (!autorizado) throw new Error('A digitalização precisa ser validada pela administração do sistema ou da unidade, e não pelo próprio emissor.');
   if ((documento.dados as Record<string, unknown>)['assinaturaModo'] !== 'fisica') throw new Error('Este documento não usa assinatura física.');
   return documento;
 }

@@ -12,18 +12,21 @@ export const getSetupStatus = createServerFn({ method: "GET" }).handler(async ()
 
 export const createFirstAccount = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
-    z.object({ email: z.string().email().max(255), password: z.string().min(8).max(128) }).parse(d),
+    z.object({ email: z.string().email().max(255), password: z.string().min(8).max(128), codigo: z.string().min(1).max(200) }).parse(d),
   )
   .handler(async ({ data }) => {
+    // A instalação inicial só é autorizada por um código secreto definido no servidor.
+    const codigo = process.env["SETUP_TOKEN"];
+    if (!codigo || codigo.length < 16 || data.codigo !== codigo) throw new Error("Código de instalação inválido ou instalação inicial desativada.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: list } = await supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 1 });
-    if (list && list.users.length > 0) throw new Error("O acesso já foi configurado.");
+    if (!list || list.users.length > 0) throw new Error("O acesso já foi configurado.");
     const { error } = await supabaseAdmin.auth.admin.createUser({
       email: data.email,
       password: data.password,
       email_confirm: true,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw new Error("Não foi possível criar o acesso inicial.");
     return { ok: true };
   });
 

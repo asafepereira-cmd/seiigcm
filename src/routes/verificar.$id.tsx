@@ -36,7 +36,7 @@ function Verificar() {
             {v.assunto.trim() && <p><b>Assunto:</b> {v.assunto}</p>}
             <Linha texto={`Emitido eletronicamente por ${v.assinante}, ${v.cargo}, em ${dataHora(v.emitidoEm).data}, às ${dataHora(v.emitidoEm).hora}.`} />
             {v.assinaturas.map(a => a.assinadoEm ? (
-              <Linha key={a.gestora} texto={`Assinado eletronicamente por ${(a.nome ?? GESTORAS[a.gestora]?.nome ?? "Signatário")}, ${(a.cargo ?? GESTORAS[a.gestora]?.cargo ?? "")}, em ${dataHora(a.assinadoEm).data}, às ${dataHora(a.assinadoEm).hora}. Decisão: ${a.decisao === "indeferido" ? "Indeferido" : "Deferido"}.`} />
+              <Linha key={a.gestora} texto={`Assinado eletronicamente por ${(a.nome ?? GESTORAS[a.gestora]?.nome ?? "Signatário")}, ${(a.cargo ?? GESTORAS[a.gestora]?.cargo ?? "")}, em ${dataHora(a.assinadoEm).data}, às ${dataHora(a.assinadoEm).hora}. Decisão: ${a.decisao === "indeferido" ? "Indeferido" : a.decisao === "ciente" ? "Ciente" : "Deferido"}.${a.externo ? " Signatário externo sem conta no sistema: identificação declarada, assinatura por link enviado pela administração." : ""}`} />
             ) : <p key={a.gestora} className="text-sm text-muted-foreground">Aguardando assinatura de {(a.nome ?? GESTORAS[a.gestora]?.nome ?? "Signatário")}.</p>)}
           </>
         )}

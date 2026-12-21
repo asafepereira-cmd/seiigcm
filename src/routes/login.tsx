@@ -33,6 +33,7 @@ function Login() {
   const postLoginTarget = next && next !== "/" ? next : "/home";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [codigo, setCodigo] = useState("");
   const [loading, setLoading] = useState(false);
   const [setup, setSetup] = useState(false);
   const [recovering, setRecovering] = useState(false);
@@ -68,7 +69,7 @@ function Login() {
     setLoading(true);
     try {
       if (setup) {
-        await createFirstAccount({ data: { email, password } });
+        await createFirstAccount({ data: { email, password, codigo } });
         toast.success("Acesso criado!");
       }
       const { error } = await supabase.auth.signInWithPassword({ email, password });
@@ -92,6 +93,12 @@ function Login() {
           <p className="mb-4 rounded-md bg-secondary p-3 text-sm text-secondary-foreground">
             Primeiro acesso: defina o e-mail e a senha que serão compartilhados pela equipe.
           </p>
+        )}
+        {setup && !recovering && (
+          <div className="mb-4 space-y-1.5">
+            <Label htmlFor="codigo-instalacao">Código de instalação</Label>
+            <Input className="h-11 bg-paper text-paper-ink shadow-sm" id="codigo-instalacao" type="password" autoComplete="off" value={codigo} onChange={(e) => setCodigo(e.target.value)} />
+          </div>
         )}
         {recovering ? (
           <form onSubmit={submitRecovery} className="space-y-5">

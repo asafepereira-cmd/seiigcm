@@ -103,5 +103,5 @@ export const getVerificacao = createServerFn({ method: 'POST' }).inputValidator(
   if (!doc?.emitido_em) return { found: false as const };
   const { data: sols } = await supabaseAdmin.from('solicitacoes_assinatura').select('gestora,signatario_nome,signatario_funcao,decisao,assinado_em').eq('documento_id',data.id).eq('versao',doc.versao);
   const d = doc.dados as Record<string,unknown>;
-  return { found: true as const, tipo: String(d['tipo']??''),numero:Number(d['numero']??0),ano:Number(d['ano']??0),sigla:String(d['sigla']??''),assunto:String(d['assunto']??''),assinante:String(d['assinante']??''),cargo:String(d['cargo']??''),emitidoEm:doc.emitido_em,status:doc.status,assinaturas:(sols??[]).map(s=>({nome:s.signatario_nome,cargo:s.signatario_funcao,gestora:s.gestora as 'pedagogica'|'administrativa',decisao:s.decisao,assinadoEm:s.assinado_em})) };
+  return { found: true as const, tipo: String(d['tipo']??''),numero:Number(d['numero']??0),ano:Number(d['ano']??0),sigla:String(d['sigla']??''),assunto:String(d['assunto']??''),assinante:String(d['assinante']??''),cargo:String(d['cargo']??''),emitidoEm:doc.emitido_em,status:doc.status,assinaturas:(sols??[]).map(s=>({nome:s.signatario_nome,cargo:s.signatario_funcao,gestora:s.gestora as 'pedagogica'|'administrativa',externo:s.gestora.startsWith('extra:'),decisao:s.decisao,assinadoEm:s.assinado_em})) };
 });
