@@ -323,6 +323,13 @@
       "when": 1797823912164,
       "tag": "0045_reforco_seguranca_assinaturas",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1797889885451,
+      "tag": "0046_contas_hubstudio",
+      "breakpoints": true
     }
   ]
 }

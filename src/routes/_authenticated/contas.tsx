@@ -12,6 +12,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { MotivoDialog, type PedidoMotivo } from '@/components/MotivoDialog';
 import { NovaContaForm } from '@/components/NovaContaForm';
+import { ContasHubstudio } from '@/components/ContasHubstudio';
 import { listarContas, alterarEmail, alterarSenha, excluirConta, atualizarPermissoes } from '@/lib/contas.functions';
 import { listarUnidades } from '@/lib/unidades.functions';
 import { ordenarUnidadesHierarquia, siglaUnidade, type TramitacaoEscopo } from '@/lib/unidades';
@@ -67,6 +68,7 @@ function Contas() {
       <AppHeader />
       <main className="mx-auto w-full max-w-3xl flex-1 space-y-6 px-4 py-8">
         <h1 className="text-2xl font-bold text-foreground">Painel de contas</h1>
+        <ContasHubstudio />
         <p className="text-foreground/80">{contas.length} conta(s) com acesso ao sistema.</p>
         <NovaContaForm onCreated={() => void refetch()} unidades={unidades} />
         <ul className="space-y-3">

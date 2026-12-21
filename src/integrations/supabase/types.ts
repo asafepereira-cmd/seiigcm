@@ -212,6 +212,49 @@ export type Database = {
         }
         Relationships: []
       }
+      contas_hubstudio: {
+        Row: {
+          ativo: boolean
+          atribuicao: string
+          created_at: string
+          criado_por: string | null
+          email: string
+          funcao: string
+          id: string
+          nome: string
+          senha_hash: string
+          senha_salt: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          ativo?: boolean
+          atribuicao: string
+          created_at?: string
+          criado_por?: string | null
+          email: string
+          funcao: string
+          id?: string
+          nome: string
+          senha_hash: string
+          senha_salt: string
+          updated_at?: string
+        }
+        Update: {
+          ativo?: boolean
+          atribuicao?: string
+          created_at?: string
+          criado_por?: string | null
+          email?: string
+          funcao?: string
+          id?: string
+          nome?: string
+          senha_hash?: string
+          senha_salt?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       documento_assinaturas_fisicas: {
         Row: {
           auditoria: NonNullable<Json>

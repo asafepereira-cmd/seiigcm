@@ -1,0 +1,2 @@
+- PDF paragraph justification places words using measured widths, leaving each final line natural. Why: single-line jsPDF justification does not reliably expand word spacing.
+- Hub Studio accounts live in the service-only `contas_hubstudio` table with PBKDF2 password hashes, never in SEII auth; Hub Studio validates logins server-to-server at `/api/public/hubstudio/login` with the `HUBSTUDIO_INTEGRATION_KEY` header secret. Why: external-system accounts must not gain SEII access or expose credentials.
