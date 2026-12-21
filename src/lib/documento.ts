@@ -97,11 +97,16 @@ export function usaIdentificacaoLivre(tipo: string) {
 
 export function textoIdentificacao(doc: Documento) {
   if (doc.identificacao !== undefined) return doc.identificacao;
-  return doc.para.trim() ? `À(ao)\n\n${doc.para}` : '';
+  return doc.para.trim() ? `${tratamentoDestinatario(doc.para)}\n\n${doc.para}` : '';
+}
+
+function tratamentoDestinatario(destinatario: string) {
+  const normalizado = destinatario.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
+  return /\bgest(?:ao|ora)\s+pedagogica\b/.test(normalizado) ? 'À' : 'À(ao)';
 }
 
 export function identificacaoDestinatario(nome: string, funcao = '') {
-  return ['À(ao)', nome.trim().toLocaleUpperCase('pt-BR'), funcao.trim()].filter(Boolean).join('\n');
+  return [tratamentoDestinatario(`${nome} ${funcao}`), nome.trim().toLocaleUpperCase('pt-BR'), funcao.trim()].filter(Boolean).join('\n');
 }
 
 export function numeroValido(numero: number) {

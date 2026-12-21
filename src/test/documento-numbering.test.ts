@@ -35,4 +35,14 @@ describe('numeração e documentos internos', () => {
   it('usa nome completo em caixa alta e a função institucional do destinatário', () => {
     expect(identificacaoDestinatario('CAP QEO PM Adriana Rosado Maia Oliveira Domingues', 'Gestora Administrativa do CEMXXXIII')).toBe('À(ao)\nCAP QEO PM ADRIANA ROSADO MAIA OLIVEIRA DOMINGUES\nGestora Administrativa do CEMXXXIII');
   });
+  it.each(['Gestão Pedagógica', 'GESTÃO PEDAGÓGICA', 'Gestora Pedagógica do CEM XXXIII'])('usa À para %s', destino => {
+    expect(identificacaoDestinatario(destino)).toBe(`À\n${destino.toLocaleUpperCase('pt-BR')}`);
+    expect(textoIdentificacao({ ...modeloGravacao(1), para: destino })).toBe(`À\n\n${destino}`);
+  });
+  it('reconhece a função pedagógica sem alterar o nome', () => {
+    expect(identificacaoDestinatario('Nubia Paulo da Costa Andrade', 'Gestora Pedagógica')).toBe('À\nNUBIA PAULO DA COSTA ANDRADE\nGestora Pedagógica');
+  });
+  it('preserva o destinatário explicitamente editado ou já salvo', () => {
+    expect(textoIdentificacao({ ...modeloGravacao(1), para: 'Gestão Pedagógica', identificacao: 'À Senhora\nNUBIA' })).toBe('À Senhora\nNUBIA');
+  });
 });
