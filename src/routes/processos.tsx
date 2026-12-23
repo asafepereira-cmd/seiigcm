@@ -1,3 +1,4 @@
+import { abrirArquivo } from "@/lib/abrir-arquivo";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useWebMCP } from "use-webmcp-tool";
@@ -182,9 +183,9 @@ function Processos() {
   }
 
   async function baixarAnexo(a: Anexo) {
-    const { data, error } = await supabase.storage.from("processos-pdfs").createSignedUrl(a.caminho, 300);
+    const { data, error } = await supabase.storage.from("processos-pdfs").download(a.caminho);
     if (error || !data) { toast.error("Não foi possível baixar o anexo."); return; }
-    window.open(data.signedUrl, "_blank", "noopener");
+    await abrirArquivo(new Blob([data], { type: "application/pdf" }));
   }
 
   async function excluirAnexo(a: Anexo) {

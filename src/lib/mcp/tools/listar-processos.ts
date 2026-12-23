@@ -1,6 +1,7 @@
 import { defineTool, ToolError } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { supabaseForUser } from "../supabase";
+import { termoBuscaSeguro } from "../../seguranca";
 
 export default defineTool({
   name: "list_processes",
@@ -21,8 +22,9 @@ export default defineTool({
       .order("numero", { ascending: false })
       .limit(limit);
 
-    if (busca) {
-      query = query.or(`tema.ilike.%${busca}%,assunto.ilike.%${busca}%`);
+    const termo = busca ? termoBuscaSeguro(busca) : "";
+    if (termo) {
+      query = query.or(`tema.ilike.%${termo}%,assunto.ilike.%${termo}%`);
     }
 
     const { data, error } = await query;

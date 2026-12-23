@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { tipoParaRevisao } from './seguranca';
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
@@ -64,9 +65,9 @@ export const reviewWithAI = createServerFn({ method: "POST" })
       model: provider.responses("openai/gpt-6-astra"),
       system:
         "Você é revisor de redação oficial brasileira (Manual de Redação da Presidência). Corrija ortografia, gramática e pontuação e reescreva o texto de forma formal, clara, impessoal e concisa, adequada a um " +
-        data.tipo +
+        tipoParaRevisao(data.tipo) +
         " de um colégio estadual militarizado. Preserve todos os fatos, nomes, datas, horários, locais e siglas. Não invente informações. Separe parágrafos do corpo com uma linha em branco. Não inclua cabeçalho, data, destinatário nem assinatura no corpo. Se um campo vier vazio, sugira um texto adequado (vocativo e fecho padrão).",
-      prompt: JSON.stringify({ ...data, instrucoes: data.instrucoes || "" }),
+      prompt: JSON.stringify({ ...data, tipo: tipoParaRevisao(data.tipo), instrucoes: data.instrucoes || "" }),
       output: Output.object({ schema: reviewOutput }),
       providerOptions: {
         openai: {

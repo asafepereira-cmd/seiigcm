@@ -1,3 +1,4 @@
+import { abrirArquivo } from '@/lib/abrir-arquivo';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useRef, useState } from 'react';
@@ -22,7 +23,7 @@ function Arquivos(){
   const call=useServerFn(arquivos);const navigate=useNavigate();const [password,setPassword]=useState('');const [data,setData]=useState<Result|null>(null);const [busy,setBusy]=useState(false);
   const [folder,setFolder]=useState<string|null>(null);const [search,setSearch]=useState('');const [dialog,setDialog]=useState<'pasta'|'renomear'|'mover'|'compartilhar'|'setores'|'seii'|null>(null);const [alvo,setAlvo]=useState<string|null>(null);const [name,setName]=useState('');const [access,setAccess]=useState<string[]>([]);const input=useRef<HTMLInputElement>(null);
   async function run(action:Input['action'],extra:Partial<Input>={}){
-    setBusy(true);try{const result=await call({data:{password,action,espaco:data?.space.id,pasta:folder,...extra}} as never);if(result.url)window.open(result.url,'_blank','noopener');else if(!result.upload)setData(result);return result;}catch(e){toast.error(e instanceof Error?e.message:'Não foi possível concluir.');return null;}finally{setBusy(false);}
+    setBusy(true);try{const result=await call({data:{password,action,espaco:data?.space.id,pasta:folder,...extra}} as never);if(result.url)await abrirArquivo(result.url);else if(!result.upload)setData(result);return result;}catch(e){toast.error(e instanceof Error?e.message:'Não foi possível concluir.');return null;}finally{setBusy(false);}
   }
   async function upload(file:File,documento?:string){
     if(file.type!=='application/pdf'||file.size>20*1024*1024){toast.error('Escolha um PDF de até 20 MB.');return;}

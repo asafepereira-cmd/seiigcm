@@ -4,6 +4,7 @@ import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { GESTORAS, numeroFormatado, type Documento } from './documento';
 import { corrigirNome } from './document-identity';
 import { dataHora } from './assinaturas-eletronicas';
+import { textoParaEmail } from './seguranca';
 
 const APP_ORIGIN = 'https://seii.cemfgm.com.br';
 
@@ -82,7 +83,7 @@ export const notificarSignatariosDocumento = createServerFn({ method: 'POST' })
             identificacao,
             setorEmissor,
             emissor,
-            assunto: documentData.assunto || 'Documento encaminhado no SEII',
+            assunto: textoParaEmail(String(documentData.assunto ?? '')) || 'Documento encaminhado no SEII',
             enviadoEm,
             finalidade: sol.finalidade === 'ciencia' ? 'ciencia' : 'deferimento',
             linkAcesso: `${APP_ORIGIN}/assinar/${sol.token}`,

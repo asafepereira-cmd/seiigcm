@@ -1,6 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
+import { alteraPropriaAssinatura } from './seguranca';
 import { descendentesUnidade, siglaUnidade, type TramitacaoEscopo, type Unidade } from './unidades';
 
 type AuthContext = { supabase: any; userId: string };
@@ -163,11 +164,14 @@ export const atualizarContaUnidade = createServerFn({ method: 'POST' })
     }
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
     const [{ data: alvo }, { data: roleRow }] = await Promise.all([
-      supabaseAdmin.from('paineis').select('unidade_id').eq('user_id', data.id).maybeSingle(),
+      supabaseAdmin.from('paineis').select('unidade_id,pode_assinar').eq('user_id', data.id).maybeSingle(),
       supabaseAdmin.from('user_roles').select('role').eq('user_id', data.id).maybeSingle(),
     ]);
     if (!alvo?.unidade_id || !gestor.escopoIds.has(alvo.unidade_id)) {
       throw new Error('Esta conta não pertence à sua unidade.');
+    }
+    if (alteraPropriaAssinatura({ alvoId: data.id, autorId: context.userId, autorAdmin: gestor.isAdmin, atual: Boolean(alvo.pode_assinar), novo: data.pode_assinar })) {
+      throw new Error('A permissão de assinatura da sua própria conta só pode ser alterada pelo administrador.');
     }
     if (!gestor.isAdmin && roleRow?.role !== 'emissor') {
       throw new Error('Apenas administradores globais podem alterar esta conta.');

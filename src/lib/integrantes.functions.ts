@@ -157,12 +157,13 @@ export const registrarAnexoIntegrante = createServerFn({ method: 'POST' }).middl
 export const baixarAnexoIntegrante = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
   .inputValidator((value: unknown) => idSchema.parse(value)).handler(async ({ data, context }) => {
     await exigirGestao(context);
-    const { data: anexo, error } = await context.supabase.from('integrante_anexos').select('caminho').eq('id', data.id).single();
+    const { data: anexo, error } = await context.supabase.from('integrante_anexos').select('caminho,mime_type').eq('id', data.id).single();
     if (error || !anexo) throw new Error('Documento não encontrado.');
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
-    const { data: assinado, error: erroUrl } = await supabaseAdmin.storage.from('integrantes-documentos').createSignedUrl(anexo.caminho, 60);
-    if (erroUrl || !assinado) throw new Error('Não foi possível abrir o documento.');
-    return { url: assinado.signedUrl };
+    const { data: arquivo, error: erroArquivo } = await supabaseAdmin.storage.from('integrantes-documentos').download(anexo.caminho);
+    if (erroArquivo || !arquivo) throw new Error('Não foi possível abrir o documento.');
+    const { arquivoComoDataUrl } = await import('./arquivo-base64.server');
+    return { url: await arquivoComoDataUrl(arquivo, anexo.mime_type || 'application/pdf') };
   });
 
 export const excluirAnexoIntegrante = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])

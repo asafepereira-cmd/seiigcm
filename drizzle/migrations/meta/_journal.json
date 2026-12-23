@@ -330,6 +330,13 @@
       "when": 1797889885451,
       "tag": "0046_contas_hubstudio",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1798038438658,
+      "tag": "0047_reforco_funcoes_permissao",
+      "breakpoints": true
     }
   ]
 }

@@ -71,7 +71,7 @@ export const arquivos = createServerFn({ method: 'POST' }).middleware([requireSu
     }
     if(data.action==='baixar'||data.action==='excluir'){
       const {data:item}=await admin.from('arquivo_itens').select().eq('id',data.id??'').eq('espaco_id',space.id).single();if(!item)throw new Error('Arquivo indisponível.');
-      if(data.action==='baixar'){const {data:download,error}=await admin.storage.from('arquivos-seii').createSignedUrl(item.caminho,60);if(error||!download)throw new Error('Não foi possível baixar.');return {url:download.signedUrl,upload:null,owner,space,spaces:[],folders:[],items:[],panels:[],documents:[]};}
+      if(data.action==='baixar'){const {data:download,error}=await admin.storage.from('arquivos-seii').download(item.caminho);if(error||!download)throw new Error('Não foi possível baixar.');const {arquivoComoDataUrl}=await import('./arquivo-base64.server');return {url:await arquivoComoDataUrl(download,'application/pdf'),upload:null,owner,space,spaces:[],folders:[],items:[],panels:[],documents:[]};}
       const {error}=await admin.storage.from('arquivos-seii').remove([item.caminho]);if(error)throw new Error('Não foi possível excluir.');await admin.from('arquivo_itens').delete().eq('id',item.id);
     }
     const [folders,items,panels,documents]=await Promise.all([
