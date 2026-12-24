@@ -337,6 +337,13 @@
       "when": 1798038438658,
       "tag": "0047_reforco_funcoes_permissao",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1798080179013,
+      "tag": "0048_hubstudio_acesso_seii",
+      "breakpoints": true
     }
   ]
 }

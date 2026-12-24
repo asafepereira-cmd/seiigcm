@@ -222,6 +222,7 @@ export type Database = {
           funcao: string
           id: string
           nome: string
+          seii_user_id: string | null
           senha_hash: string
           senha_salt: string
           updated_at: string
@@ -236,6 +237,7 @@ export type Database = {
           funcao: string
           id?: string
           nome: string
+          seii_user_id?: string | null
           senha_hash: string
           senha_salt: string
           updated_at?: string
@@ -249,6 +251,7 @@ export type Database = {
           funcao?: string
           id?: string
           nome?: string
+          seii_user_id?: string | null
           senha_hash?: string
           senha_salt?: string
           updated_at?: string

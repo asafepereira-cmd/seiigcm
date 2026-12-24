@@ -12,17 +12,20 @@ export const listarContas = createServerFn({ method: 'GET' }).middleware([requir
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
   const { data: usuarios, error } = await supabaseAdmin.auth.admin.listUsers({ perPage: 100 });
   if (error) throw new Error('Não foi possível listar as contas.');
-  const [{ data: roles }, { data: paineis }] = await Promise.all([
+  const [{ data: hub }, { data: roles }, { data: paineis }] = await Promise.all([
+    supabaseAdmin.from('contas_hubstudio').select('seii_user_id').not('seii_user_id', 'is', null),
     supabaseAdmin.from('user_roles').select('user_id,role'),
     supabaseAdmin.from('paineis').select('user_id,nome,funcao,pode_emitir,pode_assinar,pode_comentar,ativo,tipo_painel,setor,responsavel,unidade_id,admin_unidade,pode_criar_usuarios_unidade,tramitacao_escopo,atribuicao_assinatura'),
   ]);
   const rolePor = new Map((roles ?? []).map(r => [r.user_id, r.role as string]));
+  const comHub = new Set((hub ?? []).map(h => h.seii_user_id));
   const painelPor = new Map((paineis ?? []).map(p => [p.user_id, p]));
   return usuarios.users.map(u => ({
     id: u.id,
     email: u.email ?? '',
     role: rolePor.get(u.id) ?? '',
     painel: painelPor.get(u.id) ?? null,
+    hub: comHub.has(u.id),
   }));
 });
 
@@ -33,6 +36,7 @@ export const alterarEmail = createServerFn({ method: 'POST' }).middleware([requi
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
     const { error } = await supabaseAdmin.auth.admin.updateUserById(data.id, { email: data.email, email_confirm: true });
     if (error) throw new Error('Não foi possível alterar o e-mail.');
+    await supabaseAdmin.from('contas_hubstudio').update({ email: data.email.toLowerCase() }).eq('seii_user_id', data.id);
     return { ok: true };
   });
 
@@ -66,6 +70,7 @@ export const excluirConta = createServerFn({ method: 'POST' }).middleware([requi
     await supabaseAdmin.from('user_roles').delete().eq('user_id', data.id);
     const { error } = await supabaseAdmin.auth.admin.deleteUser(data.id);
     if (error) throw new Error('Não foi possível excluir a conta.');
+    await supabaseAdmin.from('contas_hubstudio').delete().eq('seii_user_id', data.id);
     return { ok: true };
   });
 

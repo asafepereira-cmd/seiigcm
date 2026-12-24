@@ -218,3 +218,9 @@
 /* A logo branca do rodapé ganha um fundo azul no tema claro para continuar visível. */
 .light .footer-logo { box-sizing: content-box; padding: 0.3rem 0.5rem; border-radius: 0.4rem; background: var(--primary); }
 .assinado-overlay { background: rgb(14 30 93); }
+
+/* Carregamento do sistema: fundo azul e anel de oito pontos que se apagam em sequência. */
+.tela-carregando { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: rgb(14 30 93); }
+.pontos-carregando { position: relative; width: 2.25rem; height: 2.25rem; }
+.pontos-carregando i { position: absolute; left: 50%; top: 50%; width: 0.42rem; height: 0.42rem; margin: -0.21rem; border-radius: 50%; background: #fff; transform: rotate(calc(var(--i) * 45deg)) translateY(-0.9rem); animation: ponto-carregando 0.8s linear infinite; animation-delay: calc(var(--i) * 0.1s - 0.8s); }
+@keyframes ponto-carregando { from { opacity: 1; } to { opacity: 0.2; } }

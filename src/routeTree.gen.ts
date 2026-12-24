@@ -19,6 +19,7 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
 import { Route as AuthenticatedArquivosRouteImport } from './routes/_authenticated/arquivos'
 import { Route as AuthenticatedContasRouteImport } from './routes/_authenticated/contas'
+import { Route as AuthenticatedContasHubRouteImport } from './routes/_authenticated/contas-hub'
 import { Route as AuthenticatedContasUnidadeRouteImport } from './routes/_authenticated/contas-unidade'
 import { Route as AuthenticatedHistoricoSistemaRouteImport } from './routes/_authenticated/historico-sistema'
 import { Route as AuthenticatedHomeRouteImport } from './routes/_authenticated/home'
@@ -80,6 +81,11 @@ const AuthenticatedArquivosRoute = AuthenticatedArquivosRouteImport.update({
 const AuthenticatedContasRoute = AuthenticatedContasRouteImport.update({
   id: '/contas',
   path: '/contas',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedContasHubRoute = AuthenticatedContasHubRouteImport.update({
+  id: '/contas-hub',
+  path: '/contas-hub',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedContasUnidadeRoute =
@@ -157,6 +163,7 @@ export interface FileRoutesByFullPath {
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/arquivos': typeof AuthenticatedArquivosRoute
   '/contas': typeof AuthenticatedContasRoute
+  '/contas-hub': typeof AuthenticatedContasHubRoute
   '/contas-unidade': typeof AuthenticatedContasUnidadeRoute
   '/historico-sistema': typeof AuthenticatedHistoricoSistemaRoute
   '/home': typeof AuthenticatedHomeRoute
@@ -180,6 +187,7 @@ export interface FileRoutesByTo {
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/arquivos': typeof AuthenticatedArquivosRoute
   '/contas': typeof AuthenticatedContasRoute
+  '/contas-hub': typeof AuthenticatedContasHubRoute
   '/contas-unidade': typeof AuthenticatedContasUnidadeRoute
   '/historico-sistema': typeof AuthenticatedHistoricoSistemaRoute
   '/home': typeof AuthenticatedHomeRoute
@@ -205,6 +213,7 @@ export interface FileRoutesById {
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/_authenticated/arquivos': typeof AuthenticatedArquivosRoute
   '/_authenticated/contas': typeof AuthenticatedContasRoute
+  '/_authenticated/contas-hub': typeof AuthenticatedContasHubRoute
   '/_authenticated/contas-unidade': typeof AuthenticatedContasUnidadeRoute
   '/_authenticated/historico-sistema': typeof AuthenticatedHistoricoSistemaRoute
   '/_authenticated/home': typeof AuthenticatedHomeRoute
@@ -230,6 +239,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource'
     | '/arquivos'
     | '/contas'
+    | '/contas-hub'
     | '/contas-unidade'
     | '/historico-sistema'
     | '/home'
@@ -253,6 +263,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource'
     | '/arquivos'
     | '/contas'
+    | '/contas-hub'
     | '/contas-unidade'
     | '/historico-sistema'
     | '/home'
@@ -277,6 +288,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource'
     | '/_authenticated/arquivos'
     | '/_authenticated/contas'
+    | '/_authenticated/contas-hub'
     | '/_authenticated/contas-unidade'
     | '/_authenticated/historico-sistema'
     | '/_authenticated/home'
@@ -379,6 +391,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedContasRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/contas-hub': {
+      id: '/_authenticated/contas-hub'
+      path: '/contas-hub'
+      fullPath: '/contas-hub'
+      preLoaderRoute: typeof AuthenticatedContasHubRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/contas-unidade': {
       id: '/_authenticated/contas-unidade'
       path: '/contas-unidade'
@@ -469,6 +488,7 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedArquivosRoute: typeof AuthenticatedArquivosRoute
   AuthenticatedContasRoute: typeof AuthenticatedContasRoute
+  AuthenticatedContasHubRoute: typeof AuthenticatedContasHubRoute
   AuthenticatedContasUnidadeRoute: typeof AuthenticatedContasUnidadeRoute
   AuthenticatedHistoricoSistemaRoute: typeof AuthenticatedHistoricoSistemaRoute
   AuthenticatedHomeRoute: typeof AuthenticatedHomeRoute
@@ -481,6 +501,7 @@ interface AuthenticatedRouteRouteChildren {
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedArquivosRoute: AuthenticatedArquivosRoute,
   AuthenticatedContasRoute: AuthenticatedContasRoute,
+  AuthenticatedContasHubRoute: AuthenticatedContasHubRoute,
   AuthenticatedContasUnidadeRoute: AuthenticatedContasUnidadeRoute,
   AuthenticatedHistoricoSistemaRoute: AuthenticatedHistoricoSistemaRoute,
   AuthenticatedHomeRoute: AuthenticatedHomeRoute,

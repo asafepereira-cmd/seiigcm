@@ -1,5 +1,5 @@
-import { createFileRoute } from '@tanstack/react-router';
-import { queryOptions, useSuspenseQuery } from '@tanstack/react-query';
+import { createFileRoute, Link } from '@tanstack/react-router';
+import { queryOptions, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { toast } from 'sonner';
@@ -9,10 +9,11 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Textarea } from '@/components/ui/textarea';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { MotivoDialog, type PedidoMotivo } from '@/components/MotivoDialog';
 import { NovaContaForm } from '@/components/NovaContaForm';
-import { ContasHubstudio } from '@/components/ContasHubstudio';
+import { atribuirAcessoHub } from '@/lib/hubstudio.functions';
+import { ATRIBUICOES_HUBSTUDIO, type AtribuicaoHubstudio } from '@/lib/hubstudio';
 import { listarContas, alterarEmail, alterarSenha, excluirConta, atualizarPermissoes } from '@/lib/contas.functions';
 import { listarUnidades } from '@/lib/unidades.functions';
 import { ordenarUnidadesHierarquia, siglaUnidade, type TramitacaoEscopo } from '@/lib/unidades';
@@ -44,6 +45,7 @@ const ROTULO: Record<string, string> = { admin: 'Administrador', pedagogica: 'Ge
 
 function Contas() {
   const { data: contas, refetch } = useSuspenseQuery(options);
+  const queryClient = useQueryClient();
   const { data: unidades } = useSuspenseQuery(unidadesOptions);
   const opcoesUnidade = ordenarUnidadesHierarquia(unidades);
   const mudarEmail = useServerFn(alterarEmail);
@@ -57,6 +59,9 @@ function Contas() {
   const [perms, setPerms] = useState({ tipo_painel: 'individual' as 'individual'|'setor', setor: '', responsavel: '', nome: '', funcao: '', pode_emitir: false, pode_assinar: false, pode_comentar: false, ativo: true, unidade_id: null as string | null, admin_unidade: false, pode_criar_usuarios_unidade: false, tramitacao_escopo: 'todos' as TramitacaoEscopo, atribuicao_assinatura: '' });
   const [busy, setBusy] = useState(false);
   const [exclusao, setExclusao] = useState<PedidoMotivo | null>(null);
+  const atribuirHub = useServerFn(atribuirAcessoHub);
+  const [hubConta, setHubConta] = useState<Conta | null>(null);
+  const [hubAtribuicao, setHubAtribuicao] = useState<AtribuicaoHubstudio>('solicitacoes');
 
   function abrirPerms(c: Conta) {
     setEditando(c);
@@ -68,7 +73,7 @@ function Contas() {
       <AppHeader />
       <main className="mx-auto w-full max-w-3xl flex-1 space-y-6 px-4 py-8">
         <h1 className="text-2xl font-bold text-foreground">Painel de contas</h1>
-        <ContasHubstudio />
+        <Button asChild><Link to="/contas-hub">Contas HUBSTUDIO</Link></Button>
         <p className="text-foreground/80">{contas.length} conta(s) com acesso ao sistema.</p>
         <NovaContaForm onCreated={() => void refetch()} unidades={unidades} />
         <ul className="space-y-3">
@@ -77,13 +82,14 @@ function Contas() {
               <div className="flex flex-wrap items-center gap-2">
                 <div className="mr-auto min-w-0">
                   <p className="truncate font-bold">{c.painel?.nome ?? c.email}</p>
-                  <p className="truncate text-sm text-muted-foreground">{c.email} · {ROTULO[c.role] ?? c.role}{c.painel ? ` · ${c.painel.funcao}` : ''}</p>
+                  <p className="truncate text-sm text-muted-foreground">{c.email} · {ROTULO[c.role] ?? c.role}{c.painel ? ` · ${c.painel.funcao}` : ''}{c.hub ? ' · Acesso ao HUB' : ''}</p>
                   {c.painel && <p className="text-xs text-muted-foreground">{c.painel.ativo ? 'Ativa' : 'Desativada'} · {c.painel.pode_emitir ? 'Emite' : 'Não emite'} · {c.painel.pode_assinar ? 'Assina' : 'Não assina'} · {c.painel.pode_comentar ? 'Comenta' : 'Não comenta'}{c.painel.unidade_id ? ` · ${siglaUnidade(c.painel.unidade_id, unidades)}` : ''}{c.painel.admin_unidade ? ' · Gestor da unidade' : ''}{c.painel.pode_criar_usuarios_unidade ? ' · Cria usuários' : ''} · {c.painel.tramitacao_escopo === 'unidade' ? 'Tramita só na unidade' : 'Tramita entre setores'}</p>}
                 </div>
                 <Button size="sm" variant="outline" onClick={() => abrirPerms(c)}>Alterar nome</Button>
                 <Button size="sm" variant="outline" onClick={() => { setEmailId(c.id); setValor(c.email); }}>Alterar e-mail</Button>
                 <Button size="sm" variant="outline" onClick={() => { setSenhaId(c.id); setValor(''); }}>Alterar senha</Button>
                 <Button size="sm" variant="outline" onClick={() => abrirPerms(c)}>Editar permissão</Button>
+                <Button size="sm" variant="outline" disabled={c.hub} onClick={() => { setHubConta(c); setHubAtribuicao('solicitacoes'); }}>{c.hub ? 'Acesso ao HUB atribuído' : 'Atribuir acesso ao HUB'}</Button>
                 <Button size="sm" variant="destructive" onClick={() => setExclusao({ titulo: `Excluir a conta ${c.email}`, confirmar: async motivo => { await excluir({ data: { id: c.id, motivo } }); toast.success('Conta excluída'); void refetch(); } })}>Excluir</Button>
               </div>
             </li>
@@ -92,6 +98,21 @@ function Contas() {
       </main>
       <AppFooter />
       <MotivoDialog pedido={exclusao} onClose={() => setExclusao(null)} />
+
+      <Dialog open={!!hubConta} onOpenChange={o => !o && setHubConta(null)}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Atribuir acesso ao HUB</DialogTitle><DialogDescription>{hubConta?.painel?.nome ?? hubConta?.email} entra no Hub Studio com o mesmo e-mail e a mesma senha do SEII.</DialogDescription></DialogHeader>
+          <div className="space-y-3">
+            <div><Label htmlFor="hub-atribuicao">Atribuição no HUB</Label>
+              <select id="hub-atribuicao" className="mt-1 h-9 w-full rounded-md border bg-card px-2 text-sm text-card-foreground" value={hubAtribuicao} onChange={e => setHubAtribuicao(e.target.value === 'solicitacoes_noticias' ? 'solicitacoes_noticias' : 'solicitacoes')}>
+                <option value="solicitacoes">{ATRIBUICOES_HUBSTUDIO.solicitacoes}</option>
+                <option value="solicitacoes_noticias">{ATRIBUICOES_HUBSTUDIO.solicitacoes_noticias}</option>
+              </select>
+            </div>
+            <Button disabled={busy} className="w-full" onClick={async () => { if (!hubConta) return; setBusy(true); try { await atribuirHub({ data: { id: hubConta.id, atribuicao: hubAtribuicao } }); toast.success('Acesso ao HUB atribuído'); setHubConta(null); await queryClient.invalidateQueries({ queryKey: ['contas-hubstudio'] }); void refetch(); } catch (e) { toast.error(e instanceof Error ? e.message : 'Erro.'); } finally { setBusy(false); } }}>Atribuir acesso</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={!!emailId} onOpenChange={o => !o && setEmailId(null)}>
         <DialogContent>

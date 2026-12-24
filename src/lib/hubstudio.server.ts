@@ -44,3 +44,18 @@ export async function chaveIntegracaoConfere(recebida: string | null, esperada: 
   ]);
   return iguais(new Uint8Array(a), new Uint8Array(b));
 }
+
+/** Confere e-mail e senha de uma conta do SEII e devolve o id da conta, sem manter sessão. */
+export async function conferirAcessoSeii(email: string, senha: string) {
+  const url = process.env['SUPABASE_URL']; const key = process.env['SUPABASE_PUBLISHABLE_KEY'];
+  if (!url || !key) return null;
+  const { createClient } = await import('@supabase/supabase-js');
+  const verifier = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: (input, init) => {
+    const headers = new Headers(init?.headers); if (key.startsWith('sb_') && headers.get('Authorization') === `Bearer ${key}`) headers.delete('Authorization');
+    headers.set('apikey', key); return fetch(input, { ...init, headers });
+  } } });
+  const { data, error } = await verifier.auth.signInWithPassword({ email, password: senha });
+  if (error || !data.user) return null;
+  await verifier.auth.signOut({ scope: 'local' });
+  return data.user.id;
+}
