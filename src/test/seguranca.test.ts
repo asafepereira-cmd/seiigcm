@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alteraPropriaAssinatura, termoBuscaSeguro, textoParaEmail, tipoParaRevisao } from '@/lib/seguranca';
+import { alteraPropriaAssinatura, termoBuscaSeguro, textoParaEmail, tipoParaRevisao, caminhoDoIntegrante } from '@/lib/seguranca';
 
 describe('reforços de segurança', () => {
   it('só aceita tipos do catálogo nas instruções da IA', () => {
@@ -24,5 +24,15 @@ describe('reforços de segurança', () => {
     expect(alteraPropriaAssinatura({ ...base, autorAdmin: true })).toBe(false);
     expect(alteraPropriaAssinatura({ ...base, autorAdmin: false, novo: false })).toBe(false);
     expect(alteraPropriaAssinatura({ ...base, autorAdmin: false, alvoId: 'u2' })).toBe(false);
+  });
+});
+
+describe('anexos de integrantes', () => {
+  const integrante = '11111111-2222-3333-4444-555555555555';
+  it('aceita somente arquivos guardados na pasta do próprio integrante', () => {
+    expect(caminhoDoIntegrante(`${integrante}/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.pdf`, integrante)).toBe(true);
+    expect(caminhoDoIntegrante('99999999-2222-3333-4444-555555555555/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.pdf', integrante)).toBe(false);
+    expect(caminhoDoIntegrante(`${integrante}/../99999999-2222-3333-4444-555555555555/a.pdf`, integrante)).toBe(false);
+    expect(caminhoDoIntegrante(`${integrante}/arquivo.exe`, integrante)).toBe(false);
   });
 });

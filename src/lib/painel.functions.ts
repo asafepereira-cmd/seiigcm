@@ -43,9 +43,24 @@ export const criarGestora = createServerFn({method:'POST'}).middleware([requireS
 
 export const getAssignedRequest = createServerFn({method:'POST'}).middleware([requireSupabaseAuth])
 .inputValidator((d:unknown)=>z.object({id:z.string().uuid()}).parse(d)).handler(async({data,context})=>{
-  const {data:r,error}=await context.supabase.from('solicitacoes_assinatura').select('token').eq('id',data.id).single();
-  if(error || !r) throw new Error('Solicitação não disponível.');
+  const { tokenDaSolicitacaoAtribuida } = await import('./links-assinatura.server');
+  const token = await tokenDaSolicitacaoAtribuida(context, data.id);
   const {error: aberturaError} = await context.supabase.rpc('marcar_analise',{_id:data.id});
   if(aberturaError) throw new Error('Não foi possível registrar a abertura.');
-  return {token:r.token};
+  return {token};
+});
+
+/** Link de assinatura de um documento recebido, entregue só à conta indicada para assinar. */
+export const linkAssinaturaRecebida = createServerFn({method:'POST'}).middleware([requireSupabaseAuth])
+.inputValidator((d:unknown)=>z.object({id:z.string().uuid()}).parse(d)).handler(async({data,context})=>{
+  const { tokenDaSolicitacaoAtribuida } = await import('./links-assinatura.server');
+  return { token: await tokenDaSolicitacaoAtribuida(context, data.id) };
+});
+
+/** Links de assinatura de um documento, entregues só ao autor ou ao administrador. */
+export const linksAssinaturaDocumento = createServerFn({method:'POST'}).middleware([requireSupabaseAuth])
+.inputValidator((d:unknown)=>z.object({documentoId:z.string().uuid()}).parse(d)).handler(async({data,context})=>{
+  const { linksDoDocumento } = await import('./links-assinatura.server');
+  const itens = await linksDoDocumento(context, data.documentoId);
+  return itens.map(i => ({ id: i.id, gestora: i.gestora, signatario_nome: i.signatario_nome, token: i.token, assinado_em: i.assinado_em }));
 });

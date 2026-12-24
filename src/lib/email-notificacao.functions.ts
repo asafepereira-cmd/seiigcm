@@ -21,12 +21,9 @@ export const notificarSignatariosDocumento = createServerFn({ method: 'POST' })
       throw new Error('Documento indisponível.');
     }
 
-    const { data: requests } = await context.supabase
-      .from('solicitacoes_assinatura')
-      .select('id,gestora,signatario_nome,finalidade,token,assinado_em')
-      .eq('documento_id', doc.id)
-      .eq('versao', doc.versao)
-      .is('assinado_em', null);
+    // O autor já foi conferido acima; o código do link só é lido no servidor.
+    const { linksDoDocumento } = await import('./links-assinatura.server');
+    const requests = (await linksDoDocumento(context, doc.id)).filter(r => r.versao === doc.versao && !r.assinado_em);
 
     const pendentes = (requests ?? []).filter(
       (r) => !r.gestora.startsWith('emissor:') && !r.gestora.startsWith('extra:'),

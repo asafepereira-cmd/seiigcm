@@ -1,6 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { z } from 'zod';
+import { caminhoDoIntegrante } from './seguranca';
 import { descendentesUnidade, type Unidade } from './unidades';
 
 const idSchema = z.object({ id: z.string().uuid() });
@@ -73,7 +74,7 @@ export const excluirIntegrante = createServerFn({ method: 'POST' }).middleware([
     await exigirGestao(context);
     const [{ data: integrante, error }, { data: anexos }] = await Promise.all([
       context.supabase.from('integrantes').select('id,nome,vinculo,funcao,unidade_id').eq('id', data.id).single(),
-      context.supabase.from('integrante_anexos').select('caminho').eq('integrante_id', data.id).limit(1000),
+      context.supabase.from('integrante_anexos').select('caminho,integrante_id').eq('integrante_id', data.id).limit(1000),
     ]);
     if (error || !integrante) throw new Error('Cadastro não encontrado.');
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
@@ -82,7 +83,7 @@ export const excluirIntegrante = createServerFn({ method: 'POST' }).middleware([
       nome: integrante.nome, autor_id: context.userId, detalhes: { motivo: data.motivo, vinculo: integrante.vinculo, funcao: integrante.funcao },
     });
     if (erroHistorico) throw new Error('Não foi possível registrar o motivo no histórico.');
-    const caminhos = ((anexos ?? []) as { caminho: string }[]).map(a => a.caminho);
+    const caminhos = ((anexos ?? []) as { caminho: string; integrante_id: string }[]).filter(a => caminhoDoIntegrante(a.caminho, a.integrante_id)).map(a => a.caminho);
     if (caminhos.length) await supabaseAdmin.storage.from('integrantes-documentos').remove(caminhos);
     for (const tabela of ['integrante_anexos', 'integrante_ocorrencias', 'minutas_fisicas'] as const) {
       const { error: erroFilho } = await supabaseAdmin.from(tabela).delete().eq('integrante_id', data.id);
@@ -143,7 +144,7 @@ export const registrarAnexoIntegrante = createServerFn({ method: 'POST' }).middl
     mimeType: z.enum(['application/pdf', 'image/jpeg', 'image/png']), tamanho: z.number().int().positive().max(10 * 1024 * 1024),
   }).parse(value)).handler(async ({ data, context }) => {
     await exigirGestao(context);
-    if (!new RegExp(`^${data.integranteId}/[a-f0-9-]+\\.(pdf|jpe?g|png)$`, 'i').test(data.path)) throw new Error('Arquivo inválido.');
+    if (!caminhoDoIntegrante(data.path, data.integranteId)) throw new Error('Arquivo inválido.');
     const extensao = data.mimeType === 'application/pdf' ? 'pdf' : data.mimeType === 'image/png' ? 'png' : 'jpg';
     if (!data.path.toLowerCase().endsWith(`.${extensao}`)) throw new Error('O tipo do arquivo não confere.');
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
@@ -157,8 +158,8 @@ export const registrarAnexoIntegrante = createServerFn({ method: 'POST' }).middl
 export const baixarAnexoIntegrante = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
   .inputValidator((value: unknown) => idSchema.parse(value)).handler(async ({ data, context }) => {
     await exigirGestao(context);
-    const { data: anexo, error } = await context.supabase.from('integrante_anexos').select('caminho,mime_type').eq('id', data.id).single();
-    if (error || !anexo) throw new Error('Documento não encontrado.');
+    const { data: anexo, error } = await context.supabase.from('integrante_anexos').select('caminho,mime_type,integrante_id').eq('id', data.id).single();
+    if (error || !anexo || !caminhoDoIntegrante(anexo.caminho, anexo.integrante_id)) throw new Error('Documento não encontrado.');
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
     const { data: arquivo, error: erroArquivo } = await supabaseAdmin.storage.from('integrantes-documentos').download(anexo.caminho);
     if (erroArquivo || !arquivo) throw new Error('Não foi possível abrir o documento.');
@@ -169,8 +170,8 @@ export const baixarAnexoIntegrante = createServerFn({ method: 'POST' }).middlewa
 export const excluirAnexoIntegrante = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
   .inputValidator((value: unknown) => idSchema.parse(value)).handler(async ({ data, context }) => {
     await exigirGestao(context);
-    const { data: anexo, error } = await context.supabase.from('integrante_anexos').select('caminho').eq('id', data.id).single();
-    if (error || !anexo) throw new Error('Documento não encontrado.');
+    const { data: anexo, error } = await context.supabase.from('integrante_anexos').select('caminho,integrante_id').eq('id', data.id).single();
+    if (error || !anexo || !caminhoDoIntegrante(anexo.caminho, anexo.integrante_id)) throw new Error('Documento não encontrado.');
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
     const { error: erroArquivo } = await supabaseAdmin.storage.from('integrantes-documentos').remove([anexo.caminho]);
     if (erroArquivo) throw new Error('Não foi possível excluir o arquivo.');

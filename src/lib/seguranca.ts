@@ -27,3 +27,9 @@ export function textoParaEmail(texto: string, limite = 200) {
 export function alteraPropriaAssinatura(p: { alvoId: string; autorId: string; autorAdmin: boolean; atual: boolean; novo: boolean }) {
   return p.alvoId === p.autorId && !p.autorAdmin && p.atual !== p.novo;
 }
+
+/** Um anexo de integrante só vale quando o arquivo está na pasta do próprio integrante. */
+export function caminhoDoIntegrante(caminho: string, integranteId: string) {
+  return /^[0-9a-f-]{36}$/i.test(integranteId)
+    && new RegExp(`^${integranteId}/[a-f0-9-]+\\.(pdf|jpe?g|png)$`, 'i').test(caminho);
+}

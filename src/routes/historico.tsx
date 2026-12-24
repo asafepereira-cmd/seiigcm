@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { useWebMCP } from "use-webmcp-tool";
@@ -12,7 +12,7 @@ import { numeroFormatado } from "@/lib/documento";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { carregarExtras, carregarSolicitacoes, enviarParaAssinatura, type GestoraKey } from "@/lib/assinaturas-eletronicas";
+import { carregarExtras, enviarParaAssinatura, type GestoraKey } from "@/lib/assinaturas-eletronicas";
 import { GESTORAS, type Despacho } from "@/lib/documento";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -26,6 +26,7 @@ import { DocumentViewer } from "@/components/DocumentViewer";
 import { SignatureBlocks } from '@/components/SignatureBlocks';
 import { podeEditarDocumento, acoesDocumentoRecebido } from "@/lib/document-access";
 import { notificarSignatariosDocumento } from "@/lib/email-notificacao.functions";
+import { linkAssinaturaRecebida, linksAssinaturaDocumento } from "@/lib/painel.functions";
 import { PhysicalSignatureUpload } from '@/components/PhysicalSignatureUpload';
 
 export const Route = createFileRoute("/historico")({
@@ -55,7 +56,7 @@ function Historico() {
   const [statusFiltro, setStatusFiltro] = useState('');
   const { ready, session, isAdmin } = useRequireSession(false);
   const [view,setView]=useState<string|null>(null);
-  const [received,setReceived]=useState<Record<string,{finalidade:string;token?:string;assinado_em:string|null}[]>>({});
+  const [received,setReceived]=useState<Record<string,{finalidade:string;id?:string;assinado_em:string|null}[]>>({});
   const [senders,setSenders]=useState<Record<string,string>>({});
   const [panelType,setPanelType]=useState('individual');
   const [rows, setRows] = useState<Row[] | null>(null);
@@ -75,7 +76,7 @@ function Historico() {
     const [panels, roles, requests, recipients] = await Promise.all([
       supabase.from("paineis").select("user_id,nome,setor,tipo_painel"),
       supabase.from("user_roles").select("role").eq("user_id",session?.user.id??""),
-      supabase.from("solicitacoes_assinatura").select("documento_id,versao,gestora,finalidade,token,assinado_em"),
+      supabase.from("solicitacoes_assinatura").select("id,documento_id,versao,gestora,finalidade,assinado_em"),
       supabase.from("documento_destinatarios").select("documento_id").eq("user_id",session?.user.id??""),
     ]);
     setSenders(Object.fromEntries((panels.data??[]).map(p=>[p.user_id,p.tipo_painel==="setor"?p.setor||p.nome:p.nome])));
@@ -92,7 +93,7 @@ function Historico() {
         const receivedMap: typeof received = {};
         for(const r of requests.data??[]) {
           if(!destinos.has(r.gestora)||!documents.some(d=>d.id===r.documento_id&&d.versao===r.versao&&d.criado_por!==session?.user.id))continue;
-          (receivedMap[r.documento_id]??=[]).push({finalidade:r.finalidade,token:r.token,assinado_em:r.assinado_em});
+          (receivedMap[r.documento_id]??=[]).push({finalidade:r.finalidade,id:r.id,assinado_em:r.assinado_em});
         }
         for(const r of recipients.data??[]) if(!receivedMap[r.documento_id]&&documents.some(d=>d.id===r.documento_id&&d.criado_por!==session?.user.id)) receivedMap[r.documento_id]=[{finalidade:'ciencia',assinado_em:null}];
         setReceived(receivedMap);
@@ -110,8 +111,16 @@ function Historico() {
   const [funcoes,setFuncoes] = useState<string[]>([]);
   const [sending,setSending] = useState(false);
   const notifySigners = useServerFn(notificarSignatariosDocumento);
+  const buscarLinks = useServerFn(linksAssinaturaDocumento);
+  const buscarLinkRecebido = useServerFn(linkAssinaturaRecebida);
+  const navigate = useNavigate();
   async function abrirLinks(row: Row) {
-    setLinks({ row, itens: await carregarSolicitacoes(row.id) });
+    try { setLinks({ row, itens: await buscarLinks({ data: { documentoId: row.id } }) }); }
+    catch { toast.error("Não foi possível abrir os links de assinatura."); }
+  }
+  async function assinarRecebido(id: string) {
+    try { const { token } = await buscarLinkRecebido({ data: { id } }); await navigate({ to: "/assinar/$token", params: { token } }); }
+    catch { toast.error("Não foi possível abrir o documento para assinatura."); }
   }
 
   async function confirmarEnvio() {
@@ -288,7 +297,7 @@ function Historico() {
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
                   <StatusIcone status={r.status} />
                   <Button size="sm" variant="outline" onClick={()=>setView(r.id)}>Visualizar</Button>
-                  {isReceived(r)&&received[r.id]?.filter(x=>acoesDocumentoRecebido(x.finalidade,x.assinado_em).assinar&&x.token).map(x=><Button size="sm" asChild key={x.token}><Link to="/assinar/$token" params={{token:x.token??''}}>Assinar</Link></Button>)}
+                  {isReceived(r)&&received[r.id]?.filter(x=>acoesDocumentoRecebido(x.finalidade,x.assinado_em).assinar&&x.id).map(x=><Button size="sm" key={x.id} onClick={()=>void assinarRecebido(x.id??'')}>Assinar</Button>)}
                   {!isReceived(r) && podeEditarDocumento(isAdmin,session?.user.id??'',r) && <Button size="sm" variant="outline" asChild>
                     <Link to="/" search={{ id: r.id }}>
                       <Pencil className="h-4 w-4" /> Editar

@@ -44,7 +44,7 @@ export async function enviarParaAssinatura(documentoId: string, gestoras: Gestor
 
 export async function carregarSolicitacoes(documentoId: string) {
   const { data, error } = await supabase.from("solicitacoes_assinatura")
-    .select("id, gestora, signatario_nome, signatario_funcao, versao, token, decisao, observacoes, assinado_em").eq("documento_id", documentoId);
+    .select("id, gestora, signatario_nome, signatario_funcao, versao, decisao, observacoes, assinado_em").eq("documento_id", documentoId);
   if (error) throw error;
   return data ?? [];
 }

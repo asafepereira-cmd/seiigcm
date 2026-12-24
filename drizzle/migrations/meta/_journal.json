@@ -344,6 +344,13 @@
       "when": 1798080179013,
       "tag": "0048_hubstudio_acesso_seii",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1798080616569,
+      "tag": "0049_protege_links_assinatura_e_anexos",
+      "breakpoints": true
     }
   ]
 }
