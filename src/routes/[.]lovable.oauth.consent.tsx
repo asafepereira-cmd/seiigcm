@@ -2,7 +2,7 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import seiiLogo from "@/assets/seii-transparent.png";
+import seiiEscola from "@/assets/seii-escola.png.asset.json";
 
 const SCOPE_LABELS: Record<string, string> = {
   openid: "Confirmar sua identidade no SEII CEMXXXIII",
@@ -128,8 +128,8 @@ function ConsentPage() {
   return (
     <main className="flex min-h-svh items-center justify-center bg-background px-4 py-8">
       <div className="w-full max-w-lg rounded-xl border bg-card px-6 py-8 text-card-foreground shadow-paper sm:p-8">
-        <div className="mb-6 flex justify-center rounded-md bg-primary p-3">
-          <img src={seiiLogo} alt="SEII CEMXXXIII" className="h-12 max-w-full object-contain" />
+        <div className="mb-6 flex justify-center">
+          <img src={seiiEscola.url} alt="SEII CEMXXXIII" width={721} height={255} className="h-16 w-auto max-w-full object-contain" />
         </div>
 
         <h1 className="text-xl font-bold">Conectar {clientName} ao SEII CEMXXXIII</h1>

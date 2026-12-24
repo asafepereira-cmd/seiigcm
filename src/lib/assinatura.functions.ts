@@ -50,7 +50,7 @@ export const getSignRequest = createServerFn({ method: 'POST' }).inputValidator(
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
   const { data: req } = await supabaseAdmin.from('solicitacoes_assinatura').select('id,gestora,signatario_nome,signatario_funcao,termo,finalidade,decisao,observacoes,assinado_em,documento_id,versao').eq('token', data.token).maybeSingle();
   if (!req) return { found: false as const };
-  const { data: doc } = await supabaseAdmin.from('documentos').select('dados,emitido_em,status,versao').eq('id', req.documento_id).maybeSingle();
+  const { data: doc } = await supabaseAdmin.from('documentos').select('dados,emitido_em,updated_at,unidade_id,status,versao').eq('id', req.documento_id).maybeSingle();
   if (!doc || doc.versao !== req.versao) return { found: false as const };
   await supabaseAdmin.from('solicitacoes_assinatura').update({ aberto_em: new Date().toISOString() }).eq('id', req.id).is('aberto_em', null);
   const uid = req.gestora.startsWith('user:') ? req.gestora.slice(5) : null;
@@ -76,7 +76,10 @@ export const getSignRequest = createServerFn({ method: 'POST' }).inputValidator(
   const { data: images } = await supabaseAdmin.from('assinaturas_gestoras').select('gestora,imagem');
   const imageMap = new Map((images ?? []).map(i => [i.gestora, i.imagem]));
   const extras: ExtrasPDF = { emitidoEm: doc.emitido_em, atribuicoes, emissorImagem: imageMap.get('admin'), assinaturas: (requests ?? []).map(s => ({ gestora: s.gestora, nome: s.signatario_nome, cargo: s.signatario_funcao, decisao: s.decisao, observacoes: s.observacoes, assinadoEm: s.assinado_em, imagem: s.assinado_em ? imageMap.get(s.gestora) : undefined })) };
-   return { found: true as const, documentoId: req.documento_id, setor: exigeIdentificacaoAssinatura(req.gestora, panel?.tipo_painel, accountRoles), exigeSenha: !req.gestora.startsWith('extra:'), finalidade: req.finalidade, gestora: req.gestora, nome: identity?.nome ?? req.signatario_nome, cargo: identity?.cargo ?? req.signatario_funcao, termo: req.termo, decisao: req.decisao, assinadoEm: req.assinado_em, completo: doc.status === 'assinado', doc: doc.dados as unknown as Documento, extras };
+  const dados = doc.dados as unknown as Documento;
+  const { data: unidade } = doc.unidade_id ? await supabaseAdmin.from('unidades').select('nome').eq('id', doc.unidade_id).maybeSingle() : { data: null };
+  const remetente = { tipo: dados.tipo, setor: unidade?.nome ?? dados.setor ?? dados.de ?? '', emitidoPor: dados.assinante ?? '', emitidoEm: doc.emitido_em ?? doc.updated_at };
+   return { found: true as const, remetente, documentoId: req.documento_id, setor: exigeIdentificacaoAssinatura(req.gestora, panel?.tipo_painel, accountRoles), exigeSenha: !req.gestora.startsWith('extra:'), finalidade: req.finalidade, gestora: req.gestora, nome: identity?.nome ?? req.signatario_nome, cargo: identity?.cargo ?? req.signatario_funcao, termo: req.termo, decisao: req.decisao, assinadoEm: req.assinado_em, completo: doc.status === 'assinado', doc: doc.dados as unknown as Documento, extras };
 });
 export const signDocument = createServerFn({ method: 'POST' }).inputValidator((d: unknown) => tokenInput.extend({ decisao: z.enum(['deferido','indeferido','ciente']), observacoes: z.string().max(600), concordo: z.literal(true), nome: z.string().max(200).optional(), funcao: z.string().max(200).optional(), cpf: z.string().max(20).optional(), password: z.string().max(128).optional() }).parse(d)).handler(async ({ data }) => {
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server');

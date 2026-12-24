@@ -47,7 +47,7 @@ export function ProfileMenu() {
     setOpen(false); await navigate({ to: '/login' });
   }
   return <>
-    <Button size="icon" variant="ghost" aria-label="Perfil" title="Perfil" className="hover:bg-primary-foreground/10 hover:text-primary-foreground" onClick={() => setOpen(true)}><UserRound className="h-5 w-5" /></Button>
+    <Button size="icon" variant="ghost" aria-label="Perfil" title="Perfil" className="text-primary hover:bg-primary/10 hover:text-primary" onClick={() => setOpen(true)}><UserRound className="h-5 w-5" /></Button>
     <Dialog open={open} onOpenChange={setOpen}><DialogContent className="max-h-[90svh] overflow-y-auto"><DialogHeader><DialogTitle>Perfil</DialogTitle></DialogHeader>
       <form className="space-y-2 border-b pb-4" onSubmit={e => { e.preventDefault(); void run(async () => { await saveName({ data: { nome } }); toast.success('Nome atualizado'); }); }}><Label htmlFor="profile-name">Nome / setor</Label><Input id="profile-name" value={nome} maxLength={200} required onChange={e => setNome(e.target.value)} /><Button disabled={busy || !nome.trim()}>Alterar nome</Button></form>
       <form className="space-y-2 border-b pb-4" onSubmit={e => { e.preventDefault(); void run(async () => { const { error } = await supabase.auth.updateUser({ email: email.trim() }, { emailRedirectTo: `${window.location.origin}/home` }); if (error) throw error; toast.success('Confira seu e-mail para confirmar a alteração.'); }); }}><Label htmlFor="profile-email">E-mail</Label><Input id="profile-email" type="email" value={email} required onChange={e => setEmail(e.target.value)} /><Button disabled={busy}>Alterar e-mail</Button></form>

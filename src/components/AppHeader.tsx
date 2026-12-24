@@ -1,7 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import seiiLogo from "@/assets/seii-transparent.png";
+import seiiEscola from "@/assets/seii-escola.png.asset.json";
+import seiiBranca from "@/assets/seii-branca.png.asset.json";
 import { ProfileMenu } from './ProfileMenu';
 import { AppearanceMenu } from './AppearanceMenu';
 
@@ -34,14 +35,14 @@ export function AppHeader() {
     const t = setInterval(contar, 30_000);
     return () => clearInterval(t);
   }, []);
-  return <header className="sticky top-0 z-20 border-b bg-primary text-primary-foreground">
+  return <header className="sticky top-0 z-20 border-b border-primary/15 bg-paper text-primary">
     <div className="mx-auto flex max-w-7xl items-center gap-2 px-3 py-3 sm:gap-3 sm:px-4">
-      <Link to="/home" className="mr-auto flex items-center gap-2" aria-label="SEII GCM — início"><img src={seiiLogo} alt="seii! Sistema eletrônico interno de informações do CEM XXXIII" className="h-8 w-auto object-contain" /></Link>
+      <Link to="/home" className="mr-auto flex items-center gap-2" aria-label="SEII GCM — início"><img src={seiiEscola.url} alt="seii! e brasão do CEM XXXIII" width={721} height={255} className="h-9 w-auto object-contain" /></Link>
       <nav className="flex items-center flex-wrap justify-end gap-0.5 text-xs sm:gap-1 sm:text-sm">
-        <Link to="/home" className="rounded-md px-2 py-1.5 hover:bg-primary-foreground/10" activeProps={{ className: "bg-primary-foreground/15" }}>Home</Link>
-        <Link to="/historico" className="rounded-md px-2 py-1.5 hover:bg-primary-foreground/10" activeProps={{ className: "bg-primary-foreground/15" }}>Docs</Link>
-        <Link to="/processos" className="rounded-md px-2 py-1.5 hover:bg-primary-foreground/10" activeProps={{ className: "bg-primary-foreground/15" }}>Processos</Link>
-        <Link to="/painel" className="relative rounded-md px-2 py-1.5 hover:bg-primary-foreground/10" activeProps={{ className: "bg-primary-foreground/15" }} aria-label={pendentes ? `${admin ? "Admin" : "Painel"} — ${pendentes} para assinar` : undefined}>
+        <Link to="/home" className="rounded-md px-2 py-1.5 hover:bg-primary/10" activeProps={{ className: "bg-primary/15" }}>Home</Link>
+        <Link to="/historico" className="rounded-md px-2 py-1.5 hover:bg-primary/10" activeProps={{ className: "bg-primary/15" }}>Docs</Link>
+        <Link to="/processos" className="rounded-md px-2 py-1.5 hover:bg-primary/10" activeProps={{ className: "bg-primary/15" }}>Processos</Link>
+        <Link to="/painel" className="relative rounded-md px-2 py-1.5 hover:bg-primary/10" activeProps={{ className: "bg-primary/15" }} aria-label={pendentes ? `${admin ? "Admin" : "Painel"} — ${pendentes} para assinar` : undefined}>
           {admin ? "Admin" : "Painel"}{pendentes > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground">{pendentes > 9 ? "9+" : pendentes}</span>}
         </Link>
         <AppearanceMenu admin={admin} adminUnidade={adminUnidade} /><ProfileMenu />
@@ -51,5 +52,5 @@ export function AppHeader() {
 }
 
 export function AppFooter() {
-  return <footer className="mt-auto px-4 py-8 text-center text-xs text-foreground/75"><p>Desenvolvido por:</p><p className="font-bold">Grupamento de Comunicação e mídia do CEM XXXIII</p><p className="mt-2 border-t border-foreground/20 pt-2">S.E.I.I GCM CEMXXXIII © - todos os direitos reservados</p></footer>;
+  return <footer className="mt-auto px-4 py-8 text-center text-xs text-foreground/75"><img src={seiiBranca.url} alt="seii!" width={471} height={240} loading="lazy" className="footer-logo mx-auto mb-2 h-4 w-auto" /><p>Desenvolvido por:</p><p className="font-bold">Grupamento de Comunicação e mídia do CEM XXXIII</p><p className="mt-2 border-t border-foreground/20 pt-2">S.E.I.I GCM CEMXXXIII © - todos os direitos reservados</p></footer>;
 }

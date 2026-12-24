@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import seiiLogo from "@/assets/seii-transparent.png";
+import seiiEscola from "@/assets/seii-escola.png.asset.json";
 
 export const Route = createFileRoute("/reset-password")({
   head: () => ({
@@ -58,10 +58,10 @@ function ResetPassword() {
 
   return (
     <main className="flex min-h-svh items-center justify-center px-4 py-8">
-      <div className="w-full max-w-md rounded-xl border bg-card px-6 py-8 text-card-foreground shadow-paper sm:p-10">
+      <div className="w-full max-w-md rounded-[2rem] bg-paper px-8 py-10 text-card-foreground shadow-paper sm:p-10">
         <div className="mb-6 flex flex-col items-center text-center">
-          <h1 className="flex w-full justify-center rounded-md bg-primary p-4">
-            <img src={seiiLogo} alt="SEII — Sistema eletrônico interno de informações" className="h-16 max-w-full object-contain" />
+          <h1 className="flex w-full justify-center">
+            <img src={seiiEscola.url} alt="seii! — Sistema Interno de Informações do CEM XXXIII" width={721} height={255} className="h-auto w-[80%] max-w-[17rem]" />
           </h1>
           <p className="mt-2 text-base leading-relaxed text-muted-foreground">Recuperar acesso · Sistema Interno de Informações do CEMXXXIII</p>
         </div>

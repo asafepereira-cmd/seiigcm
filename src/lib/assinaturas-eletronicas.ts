@@ -74,3 +74,25 @@ export async function carregarExtras(documentoId: string): Promise<ExtrasPDF> {
     })),
   };
 }
+
+const PARTICULAS_NOME = new Set(["da", "de", "do", "das", "dos", "e"]);
+
+/** Nome curto para a tela de assinatura: primeiro nome e o sobrenome seguinte, sem partículas. */
+export function nomeCurtoEmissor(nome: string) {
+  const partes = nome.trim().split(/\s+/).filter(Boolean);
+  const segundo = partes.slice(1).find((p) => !PARTICULAS_NOME.has(p.toLowerCase()));
+  return [partes[0], segundo]
+    .filter((p): p is string => Boolean(p))
+    .map((p) => p.charAt(0).toUpperCase() + p.slice(1).toLowerCase())
+    .join(" ");
+}
+
+/** Data e horário com segundos, no fuso de Boa Vista. */
+export function dataHoraSegundos(iso: string) {
+  const d = new Date(iso);
+  const opts = { timeZone: "America/Boa_Vista" } as const;
+  return {
+    data: d.toLocaleDateString("pt-BR", opts),
+    hora: d.toLocaleTimeString("pt-BR", { ...opts, hour: "2-digit", minute: "2-digit", second: "2-digit" }),
+  };
+}

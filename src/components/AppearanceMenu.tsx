@@ -9,7 +9,7 @@ export function AppearanceMenu({ admin, adminUnidade = false }: { admin: boolean
   const [tema, setTema] = useState<TemaInterface>('escuro');
   useEffect(() => { setTema(document.documentElement.classList.contains('light') ? 'claro' : 'escuro'); }, []);
   function escolher(valor: TemaInterface) { setTema(valor); aplicarTema(valor, window.localStorage); }
-  return <DropdownMenu><DropdownMenuTrigger asChild><Button size="icon" variant="ghost" aria-label="Mais opções e aparência" title="Mais opções e aparência" className="hover:bg-primary-foreground/10 hover:text-primary-foreground"><MoreVertical className="h-5 w-5" /></Button></DropdownMenuTrigger>
+  return <DropdownMenu><DropdownMenuTrigger asChild><Button size="icon" variant="ghost" aria-label="Mais opções e aparência" title="Mais opções e aparência" className="text-primary hover:bg-primary/10 hover:text-primary"><MoreVertical className="h-5 w-5" /></Button></DropdownMenuTrigger>
     <DropdownMenuContent align="end" className="w-64"><DropdownMenuLabel>Atalhos</DropdownMenuLabel>
       <DropdownMenuItem asChild><Link to="/" search={{}}><FilePlus2 />Novo documento</Link></DropdownMenuItem>
       <DropdownMenuItem asChild><Link to="/processos"><FolderPlus />Novo processo</Link></DropdownMenuItem>

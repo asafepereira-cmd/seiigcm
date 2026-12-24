@@ -7,7 +7,7 @@ import { createFirstAccount, getSetupStatus } from "@/lib/server.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import seiiLogo from "@/assets/seii-transparent.png";
+import seiiEscola from "@/assets/seii-escola.png.asset.json";
 
 export const Route = createFileRoute("/login")({
   validateSearch: (search: Record<string, unknown>): { next?: string } => {
@@ -84,11 +84,10 @@ function Login() {
 
   return (
     <main className="flex min-h-svh items-center justify-center px-4 py-8">
-      <div className="w-full max-w-md rounded-xl border bg-card px-6 py-8 text-card-foreground shadow-paper sm:p-10">
-        <div className="mb-6 flex flex-col items-center text-center">
-          <h1 className="flex w-full justify-center rounded-md bg-primary p-4"><img src={seiiLogo} alt="SEII — Sistema eletrônico interno de informações" className="h-16 max-w-full object-contain" /></h1>
-          <p className="mt-2 text-base leading-relaxed text-muted-foreground">Sistema Interno de Informações do CEMXXXIII · Acesso restrito</p>
-        </div>
+      <div className="w-full max-w-md rounded-[2rem] bg-paper px-10 pb-16 pt-14 text-card-foreground shadow-paper">
+        <h1 className="mb-7 flex justify-center">
+          <img src={seiiEscola.url} alt="seii! — Sistema Interno de Informações do CEM XXXIII" width={721} height={255} fetchPriority="high" className="h-auto w-[80%] max-w-[17rem]" />
+        </h1>
         {setup && (
           <p className="mb-4 rounded-md bg-secondary p-3 text-sm text-secondary-foreground">
             Primeiro acesso: defina o e-mail e a senha que serão compartilhados pela equipe.
